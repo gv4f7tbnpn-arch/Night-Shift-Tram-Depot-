@@ -3448,6 +3448,82 @@
     max-height:calc(var(--app-height, 100dvh) - var(--tabbar-reserve, 80px) - 140px);
   }
 
+  /* ============================================================
+     Ruf sichtbar + echter Bonus:
+     Schmale Leiste direkt unter der HUD (Uhr/Budget bleiben, wie
+     sie sind). Sie zeigt immer: Ruf-Wert, Balken und den Bonus,
+     den der Ruf gerade auf JEDE Ausfahrt gibt. Die Szene darunter
+     schrumpft um diese Höhe, statt verdeckt zu werden.
+     ============================================================ */
+  .repbar{
+    flex:none; display:flex; align-items:center; gap:9px;
+    margin-top:6px; padding:5px 12px 5px 10px; border-radius:12px;
+    background:rgba(61,44,3,.55); border:1px solid rgba(255,176,32,.55);
+    box-shadow:inset 0 0 0 1px rgba(255,176,32,.12), 0 6px 18px rgba(0,0,0,.35);
+    font-size:13.5px; font-weight:800; color:#ffe9a8; white-space:nowrap;
+  }
+  .repbar .rep-star{ color:var(--amber); font-size:17px; line-height:1;
+    text-shadow:0 0 12px rgba(255,176,32,.8); }
+  .repbar .rep-label b{ font-family:"IBM Plex Mono",monospace; font-size:15.5px; color:#fff3b0; }
+  .repbar .rep-label small{ color:#d8b96a; font-weight:700; margin-left:2px; }
+  .repbar .rep-track{
+    flex:1 1 40px; min-width:34px; height:8px; border-radius:99px;
+    background:linear-gradient(90deg, rgba(255,75,82,.35) 0 60%, rgba(255,255,255,.14) 60% 100%);
+    border:1px solid rgba(255,217,122,.35); overflow:hidden;
+  }
+  .repbar .rep-fill{
+    display:block; height:100%; width:80%; border-radius:99px;
+    background:linear-gradient(90deg,#ff8a1a,var(--amber) 55%,#ffd97a);
+    box-shadow:0 0 10px rgba(255,176,32,.65);
+    transition:width .6s var(--ease-soft, ease);
+  }
+  .repbar .rep-bonus{ color:#7df0ae; font-size:13px; }
+  .repbar.low{ background:rgba(92,16,24,.5); border-color:rgba(255,75,82,.7); color:#ffb3b8; }
+  .repbar.low .rep-star{ color:#ff8f96; text-shadow:0 0 12px rgba(255,75,82,.8); }
+  .repbar.low .rep-label b{ color:#ffd7da; }
+  .repbar.low .rep-label small{ color:#e79aa1; }
+  .repbar.low .rep-bonus{ color:#ff8f96; }
+  .repbar.low .rep-fill{ background:linear-gradient(90deg,#b3202c,#ff4b52); box-shadow:0 0 10px rgba(255,75,82,.6); }
+  @keyframes repBump{
+    0%{ transform:scale(1); } 35%{ transform:scale(1.025); } 100%{ transform:scale(1); }
+  }
+  .repbar.bump{ animation:repBump .55s var(--ease-spring, ease); }
+  @media (max-width:640px){
+    .repbar{ gap:7px; padding:4px 10px 4px 8px; font-size:12.5px; margin-top:5px; }
+    .repbar .rep-label b{ font-size:14.5px; }
+    .repbar .rep-bonus{ font-size:12px; }
+  }
+  @media (max-width:380px){
+    .repbar{ font-size:11.5px; gap:6px; }
+    .repbar .rep-bonus{ font-size:11px; }
+  }
+  /* Ruf-Erklärung im Fundbüro: aktueller Stand + Skala */
+  .rep-card{ border-color:rgba(255,176,32,.55); }
+  .rep-card .rep-now{
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; margin:4px 0 8px;
+  }
+  .rep-card .rep-now .big{
+    font-family:"IBM Plex Mono",monospace; font-size:30px; font-weight:700; color:#ffd97a;
+    text-shadow:0 0 16px rgba(255,176,32,.45);
+  }
+  .rep-card .rep-now .bonus-now{ color:#7df0ae; font-weight:900; font-size:16px; }
+  .rep-card p{ color:var(--muted); font-size:14px; line-height:1.55; margin:0 0 10px; font-weight:500; }
+  .rep-card p b{ color:var(--ink); }
+  .rep-scale{ display:flex; flex-wrap:wrap; gap:7px; }
+  .rep-scale span{
+    background:#16264c; border:1px solid #33497e; border-radius:99px;
+    padding:6px 12px; font-size:13px; font-weight:800; color:#c6d4f2;
+  }
+  .rep-scale span b{ color:#ffd97a; }
+  .rep-scale span.now{ border-color:var(--amber); background:#3d2c03; color:#ffe9a8;
+    box-shadow:0 0 0 2px rgba(255,176,32,.22); }
+  .lost-choices .btn small b{ color:#7df0ae; }
+  .float-money.rep{ color:#ffd97a; font-size:19px; }
+  @media (prefers-reduced-motion: reduce){
+    .repbar.bump{ animation:none !important; }
+    .repbar .rep-fill{ transition:none !important; }
+  }
+
 </style>
 </head>
 <body>
@@ -3493,7 +3569,6 @@
   <div class="hud" role="region" aria-label="Schichtanzeige">
     <div class="stat clock"><span class="label">Uhrzeit</span><span class="value" id="hudClock">22:00</span></div>
     <div class="stat money" id="hudMoneyStat"><span class="label">Budget</span><span class="value" id="hudMoney">€ 700</span></div>
-    <div class="stat hide-mobile"><span class="label">Ruf</span><span class="value" id="hudRep">4,0 <small>/ 5 ★</small></span></div>
     <div class="stat"><span class="label">Bereitgestellt</span><span class="value" id="hudDone">0 <small>/ 11</small></span></div>
     <div class="stat combo hide-mobile" id="hudComboWrap"><span class="label">Serie</span><span class="value" id="hudCombo">–</span></div>
     <div class="stat"><span class="label">Nacht · Ziel</span><span class="value" id="hudNight">1 <small>· 6 Wagen</small></span></div>
@@ -3507,6 +3582,13 @@
 
     </div>
     <div class="shiftbar" aria-hidden="true"><div id="shiftFill"></div></div>
+  </div>
+  <!-- Ruf-Leiste: immer sichtbar, zeigt Wert + echten Bonus auf jede Ausfahrt -->
+  <div class="repbar" id="repBar" role="status" aria-label="Ruf 4,0 von 5, Bonus plus 10 Prozent auf jede Ausfahrt">
+    <span class="rep-star" aria-hidden="true">★</span>
+    <span class="rep-label">Ruf <b id="repValue">4,0</b><small>/ 5</small></span>
+    <span class="rep-track" aria-hidden="true"><span class="rep-fill" id="repFill"></span></span>
+    <span class="rep-bonus" id="repBonus">+10 % auf jede Ausfahrt</span>
   </div>
   <!-- Hauptmenü: feste Tab-Leiste, damit nichts mehr weit unten gesucht werden muss -->
   <nav class="tabbar" aria-label="Hauptmenü">
@@ -3927,6 +4009,21 @@
       <h2>Fundbüro <span class="fund-count" id="fundCount" hidden aria-hidden="true">0 wartet</span></h2>
       <p>Hier landen alle vergessenen Sachen aus der Innenreinigung. Die Zahl am Fundbüro-Tab unten zeigt dir immer, ob etwas wartet.</p>
     </div>
+      <div class="card rep-card" id="repCard">
+        <h3>★ Dein Ruf bringt Geld</h3>
+        <div class="rep-now">
+          <span class="big" id="fundRepValue">4,0 / 5 ★</span>
+          <span class="bonus-now" id="fundRepBonus">+10 % auf jede Ausfahrt</span>
+        </div>
+        <p>Je besser dein Ruf, desto mehr zahlt die Stadt für <b>jeden pünktlich bereitgestellten Wagen</b>: Jeder <b>0,1 Ruf über 3,0 gibt +1 % Bonus</b> auf die Ausfahrt-Belohnung. Fundstücke persönlich abgeben gibt <b>+0,08 Ruf</b> – das erhöht den Bonus für alle folgenden Wagen. Verpasste Abfahrten senken den Ruf um 0,35 und kosten dich Bonus.</p>
+        <div class="rep-scale" id="repScale" aria-label="Ruf-Skala">
+          <span data-rep="3">3,0 ★ → <b>0 %</b></span>
+          <span data-rep="3.5">3,5 ★ → <b>+5 %</b></span>
+          <span data-rep="4">4,0 ★ → <b>+10 %</b></span>
+          <span data-rep="4.5">4,5 ★ → <b>+15 %</b></span>
+          <span data-rep="5">5,0 ★ → <b>+20 %</b></span>
+        </div>
+      </div>
       <div class="card lost-card" id="lostCard">
         <h3>Wartet auf dich</h3>
         <div id="lostBody"></div>
@@ -4246,6 +4343,19 @@
   var $ = function(id){ return document.getElementById(id); };
   var fmtEUR = function(n){ return "€ " + Math.round(n).toLocaleString("de-DE"); };
   var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
+  /* Ruf-Bonus: Jeder 0,1 Ruf über 3,0 gibt +1 % auf die Belohnung
+     jeder Ausfahrt (Start 4,0 = +10 %, Maximum 5,0 = +20 %).
+     Fundbüro persönlich: +0,08 Ruf. Verpasste Abfahrt: −0,35 Ruf,
+     also spürbar weniger Bonus bei den nächsten Wagen. */
+  var repBonusPct = function(rep){ return clamp(Math.round((rep - 3) * 10), 0, 20); };
+  var repStr = function(rep){ return rep.toFixed(1).replace(".", ","); };
+  var lastRepShown = null;
+  function bumpRepBar(){
+    var bar = $("repBar"); if(!bar) return;
+    bar.classList.remove("bump");
+    void bar.offsetWidth; /* Animation neu starten */
+    bar.classList.add("bump");
+  }
   var rand = function(a,b){ return a + Math.random()*(b-a); };
   var randInt = function(a,b){ return Math.floor(rand(a,b+1)); };
   var pick = function(arr){ return arr[Math.floor(Math.random()*arr.length)]; };
@@ -4892,7 +5002,7 @@
       combo:0, bestCombo:0,
       time:0, money:startMoney(), rep:4.0,
       trams:[], nextId:1, spawnIdx:0, eventIdx:0,
-      dispatched:0, missed:0, earned:0, spent:0, geldEarned:0, creditWarned:false, adsNight:0,
+      dispatched:0, missed:0, earned:0, spent:0, geldEarned:0, repBonusEarned:0, creditWarned:false, adsNight:0,
       selectedId:null,
       upgrades:{ washPro:!!CAREER.upgrades.washPro, parts:!!CAREER.upgrades.parts, team:!!CAREER.upgrades.team },
       workshopSlowUntil:-1, powerSlowUntil:-1, eventFx:null,
@@ -5658,10 +5768,14 @@
     var item = S.lostFound.splice(idx,1)[0];
     S.lostHandled++; CAREER.lostFound++;
     if(mode === "office"){
+      var pctBefore = repBonusPct(S.rep);
       S.rep = clamp(S.rep + 0.08, 1, 5);
+      var pctAfter = repBonusPct(S.rep);
       addGeld(5);
-      addLog(item.name+" persönlich ans Fundbüro gebracht: +0,08 Ruf und +5 Depotgeld.", "good");
-      toast(item.name + " abgegeben: +0,08 Ruf und +5 Depotgeld.");
+      addLog(item.name+" persönlich ans Fundbüro gebracht: +0,08 Ruf (jetzt "+repStr(S.rep)+" ★, +"+pctAfter+" % Bonus auf jede Ausfahrt) und +5 Depotgeld.", "good");
+      toast(item.name + " abgegeben: ★ Ruf " + repStr(S.rep) + " → +" + pctAfter + " % Bonus auf jede Ausfahrt" +
+        (pctAfter > pctBefore ? " (vorher +" + pctBefore + " %)" : "") + " und +5 Depotgeld.");
+      bumpRepBar();
     }else{
       S.money += 40; S.earned += 40;
       addLog(item.name+" per Depot-Post ans Fundbüro geschickt: +€ 40 Erstattung.", "good");
@@ -5699,14 +5813,14 @@
       box.className = "lost-choices";
       var b1 = document.createElement("button");
       b1.type = "button"; b1.className = "btn";
-      b1.innerHTML = "Ans Fundbüro bringen<small>+5 Depotgeld</small>";
-      b1.setAttribute("aria-label", item.name + " persönlich ans Fundbüro bringen, plus 0,08 Ruf und plus 5 Depotgeld");
+      b1.innerHTML = "Persönlich ans Fundbüro bringen<small><b>+0,08 Ruf</b> und +5 Depotgeld – mehr Bonus bei jeder Ausfahrt</small>";
+      b1.setAttribute("aria-label", item.name + " persönlich ans Fundbüro bringen, plus 0,08 Ruf für mehr Bonus bei jeder Ausfahrt und plus 5 Depotgeld");
       b1.disabled = !(S.running && !S.over && !S.modal);
       b1.addEventListener("click", function(){ chooseLost(item.id, "office"); });
       var b2 = document.createElement("button");
       b2.type = "button"; b2.className = "btn";
-      b2.innerHTML = "Per Post schicken<small>+€ 40 Budget</small>";
-      b2.setAttribute("aria-label", item.name + " per Depot-Post schicken, plus 40 Euro Budget");
+      b2.innerHTML = "Per Post schicken<small>+€ 40 Budget sofort, aber kein Ruf</small>";
+      b2.setAttribute("aria-label", item.name + " per Depot-Post schicken, plus 40 Euro Budget sofort, aber kein Ruf");
       b2.disabled = !(S.running && !S.over && !S.modal);
       b2.addEventListener("click", function(){ chooseLost(item.id, "post"); });
       box.appendChild(b1); box.appendChild(b2);
@@ -5745,18 +5859,24 @@
     var comboBonus = Math.min(100, Math.max(0, (S.combo-1) * 25));
     var bonus = Math.min(60, Math.round(early * 0.5)) + (S.upgrades.team ? 30 : 0) + comboBonus + (tram.inspected ? INSPECT_BONUS : 0);
     if(early > 90) S.earlyDispatches++;
-    var total = Math.round((tram.reward + bonus) * (SHOP.pass ? 1.2 : 1));
+    /* Ruf-Bonus: Prozent auf Belohnung + Boni, nach aktuellem Ruf */
+    var repPct = repBonusPct(S.rep);
+    var repBonusEUR = Math.round((tram.reward + bonus) * repPct / 100);
+    var total = Math.round((tram.reward + bonus + repBonusEUR) * (SHOP.pass ? 1.2 : 1));
     S.money += total; S.earned += total; S.dispatched++;
+    S.repBonusEarned = (S.repBonusEarned || 0) + repBonusEUR;
     var geld = (SHOP.pass ? 10 : 6) + (S.combo >= 3 ? 3 : 0) + (tram.inspected ? INSPECT_GELD : 0);
     addGeld(geld);
     S.rep = clamp(S.rep + 0.1 + (early>90?0.05:0), 1, 5);
     tram.leaving = true; tram.state = "leaving"; tram.outcome = "dispatched";
     closeSheet();
     addLog("Linie "+tram.line+" (Wagen "+tram.fleet+") pünktlich bereitgestellt: +"+fmtEUR(total)+" und +"+geld+" Depotgeld." +
+      (repBonusEUR > 0 ? " Davon ★ Ruf-Bonus +" + repPct + " % (+" + fmtEUR(repBonusEUR) + ")." : " Kein Ruf-Bonus – Ruf über 3,0 bringen!") +
       (tram.inspected ? " Endkontrolle-Bonus inklusive!" : "") +
       (S.combo>=2 ? " Serie ×"+S.combo+" (+"+fmtEUR(comboBonus)+" Serien-Bonus)!" : ""), "good");
     floatMoney(tram, "+"+fmtEUR(total));
     if(S.combo>=2) setTimeout(function(){ floatMoney(tram, "Serie ×"+S.combo+"!", "combo"); }, 260);
+    if(repBonusEUR > 0) setTimeout(function(){ floatMoney(tram, "★ Ruf +" + fmtEUR(repBonusEUR), "rep"); }, S.combo>=2 ? 560 : 300);
     burst(tram, ["#2fd67a","#ffd97a","#ff4b52","#22c3d6","#ffffff"]);
     checkHelpersUnlocked();
     checkAchievements();
@@ -5784,7 +5904,8 @@
     S.combo = 0;
     S.missed++;
     S.rep = clamp(S.rep - 0.35, 1, 5);
-    addLog("Abfahrt verpasst: Linie "+tram.line+" (Wagen "+tram.fleet+") musste unfertig raus. Ruf sinkt.", "bad");
+    addLog("Abfahrt verpasst: Linie "+tram.line+" (Wagen "+tram.fleet+") musste unfertig raus. ★ Ruf sinkt auf "+repStr(S.rep)+" – Bonus jetzt nur noch +"+repBonusPct(S.rep)+" %.", "bad");
+    bumpRepBar();
     sndBad();
     if(S.selectedId===tram.id) S.selectedId = null;
     var genM = gameGen;
@@ -6042,7 +6163,7 @@
       text:"Die Leitstelle fragt: Kann ein Wagen morgen früher los?",
       choices:[
         { icon:"☀", tone:"good", label:"Zusage geben", fxMins:38,
-          chips:[["+€ 120","good"],["Ruf +0,05","good"]],
+          chips:[["+€ 120","good"],["★ Ruf +0,05","good"]],
           fn:function(){
             S.money += 120; S.earned += 120; S.rep = clamp(S.rep+0.05,1,5);
             addLog("Früherer Einsatz zugesagt: +€ 120.", "good"); } },
@@ -6056,7 +6177,7 @@
       text:"Die Stadt wünscht eine Nacht-Sonderfahrt für ein Fest.",
       choices:[
         { icon:"♪", tone:"good", label:"Zusage geben", fxMins:42,
-          chips:[["+€ 150","good"],["Ruf +0,05","good"]],
+          chips:[["+€ 150","good"],["★ Ruf +0,05","good"]],
           fn:function(){
             S.money += 150; S.earned += 150; S.rep = clamp(S.rep+0.05,1,5);
             addLog("Sonderfahrt zugesagt: +€ 150.", "good"); } },
@@ -6084,7 +6205,7 @@
             }
             updateLostBadge(); } },
         { icon:"€", tone:"good", label:"Gleich zurückgeben", fxMins:12,
-          chips:[["+€ 50","good"],["Ruf +0,05","good"]],
+          chips:[["+€ 50","good"],["★ Ruf +0,05","good"]],
           fn:function(){
             S.money += 50; S.earned += 50; S.rep = clamp(S.rep+0.05,1,5);
             addLog("Fundstück gleich zurückgegeben: +€ 50 und +0,05 Ruf.", "good"); } }
@@ -6289,6 +6410,7 @@
       }
       $("endProgress").innerHTML =
         "Kasse dieser Nacht: <b>+" + fmtEUR(S.earned) + "</b> verdient · <b>−" + fmtEUR(S.spent) + "</b> ausgegeben · <b>+◉ <span id=\"endGeldEarned\">" + (S.geldEarned || 0) + "</span> Depotgeld</b> verdient.<br>" +
+        ((S.repBonusEarned || 0) > 0 ? "★ Ruf-Bonus: <b>+" + fmtEUR(S.repBonusEarned) + "</b> extra durch deinen Ruf (" + repStr(S.rep) + " ★ = +" + repBonusPct(S.rep) + " % auf jede Ausfahrt).<br>" : "★ Kein Ruf-Bonus diese Nacht – Ruf über 3,0 bringt +1 % je 0,1 Ruf auf jede Ausfahrt.<br>") +
         (goalMet ? "Ziel erreicht: " + S.dispatched + " / " + goal + " Wagen. " : "Ziel knapp verpasst: " + S.dispatched + " / " + goal + " Wagen. ") +
         "<b>+" + xpGain + " EP</b>" + (levelAfter > levelBefore ? " · <b>Level " + levelAfter + " erreicht: " + levelTitle(levelAfter) + "!</b>" : " · Level " + levelAfter + " (" + levelTitle(levelAfter) + ")") +
         (S.bestCombo>=2 ? "<br>Beste Serie dieser Nacht: <b>×" + S.bestCombo + "</b> in Folge pünktlich." : "") +
@@ -6307,7 +6429,7 @@
     $("sumDone").textContent = S.dispatched + " / " + S.spawnTimes.length;
     $("sumMissed").textContent = S.missed;
     $("sumMoney").textContent = fmtEUR(S.money);
-    $("sumRep").textContent = S.rep.toFixed(1).replace(".",",") + " ★";
+    $("sumRep").textContent = repStr(S.rep) + " ★ (+" + repBonusPct(S.rep) + " %)";
     showTab("depot");
     closeSheet(); showOverlay("endOverlay");
     renderRewarded();
@@ -6588,7 +6710,35 @@
       moneyStat.classList.toggle("debt", S.money < 0);
       moneyStat.classList.toggle("low", S.money >= 0 && S.money < 250 && S.running);
     }
-    $("hudRep").innerHTML = S.rep.toFixed(1).replace(".",",") + " <small>/ 5 ★</small>";
+    /* Ruf-Leiste: Wert, Balken und aktueller Ausfahrt-Bonus */
+    var repPctNow = repBonusPct(S.rep);
+    if(lastRepShown !== S.rep){
+      lastRepShown = S.rep;
+      $("repValue").textContent = repStr(S.rep);
+      $("repFill").style.width = clamp(S.rep / 5 * 100, 0, 100) + "%";
+      $("repBonus").textContent = repPctNow > 0
+        ? "+" + repPctNow + " % auf jede Ausfahrt"
+        : "Kein Bonus – Ruf über 3,0 bringen";
+      $("repBar").classList.toggle("low", repPctNow <= 4);
+      $("repBar").setAttribute("aria-label", "Ruf " + repStr(S.rep) + " von 5, " +
+        (repPctNow > 0 ? "Bonus plus " + repPctNow + " Prozent auf jede Ausfahrt" : "kein Bonus, Ruf über 3,0 bringen"));
+      var frv = $("fundRepValue"), frb = $("fundRepBonus");
+      if(frv) frv.textContent = repStr(S.rep) + " / 5 ★";
+      if(frb) frb.textContent = repPctNow > 0
+        ? "+" + repPctNow + " % auf jede Ausfahrt"
+        : "Gerade kein Bonus – Ruf über 3,0 bringen";
+      var scale = $("repScale");
+      if(scale){
+        var chips = scale.querySelectorAll("span[data-rep]");
+        var nearest = null, nearestDiff = 99;
+        chips.forEach(function(ch){
+          var d = Math.abs(parseFloat(ch.getAttribute("data-rep")) - S.rep);
+          if(d < nearestDiff){ nearestDiff = d; nearest = ch; }
+          ch.classList.remove("now");
+        });
+        if(nearest) nearest.classList.add("now");
+      }
+    }
     $("hudDone").innerHTML = S.dispatched + " <small>/ " + S.spawnTimes.length + "</small>";
     $("shiftFill").style.width = clamp(S.time/480*100,0,100) + "%";
     $("btnPause").textContent = S.paused ? "▶" : "⏸";
@@ -6814,7 +6964,7 @@
     var urgP = has ? urgencyLevel(minsLeft, isReady(tram)&&tram.state==="parked") : 0;
     dl.className = "meta-chip" + (urgP ? " urg-" + urgP : "");
     dl.textContent = has && urgP>=3 ? "⚠ Abfahrt "+clockStr(tram.deadline)+" (in "+durStr(minsLeft)+")" : dl.textContent;
-    $("selReward").textContent = has ? "Belohnung "+fmtEUR(tram.reward) + (tram.inspected ? " + Endkontroll-Bonus" : " + Früh-Bonus möglich") : "Belohnung –";
+    $("selReward").textContent = has ? "Belohnung "+fmtEUR(tram.reward) + " + ★ Ruf-Bonus " + repBonusPct(S.rep) + " %" + (tram.inspected ? " + Endkontroll-Bonus" : " + Früh-Bonus möglich") : "Belohnung –";
     $("selStatus").textContent = has ? statusText(tram) : "Status –";
 
     /* Wagenanzeige über dem Spielfeld: gleiche Daten, immer sichtbar */
@@ -7107,7 +7257,7 @@
     addLog("Nacht " + CAREER.night + " beginnt – " + th.icon + " " + th.name + ": " + th.desc);
     addLog(S.trams.length + " Wagen stehen im Depot, Ziel sind " + nightGoal(CAREER.night) + " bereitgestellte Wagen. Ausfahrten in Folge geben Serien-Bonus! Im Shop warten Booster – du hast ◉ " + SHOP.tokens + " Depotgeld.");
     if(difficulty === "rush") addLog("⚡ RUSH HOUR: Uhr läuft schneller, Wagen kommen dichter und dreckiger rein, Abfahrten sind knapp – dafür +40 % Belohnung. Priorisieren!", "bad");
-    addLog("Missionsbrett: " + S.missions.map(function(m){ return m.name + " (◉ " + m.reward + ")"; }).join(" · ") + ". Tipp: Endkontrolle gibt Bonus, Fundstücke aus der Innenreinigung bringen Ruf oder Budget.");
+    addLog("Missionsbrett: " + S.missions.map(function(m){ return m.name + " (◉ " + m.reward + ")"; }).join(" · ") + ". Tipp: Endkontrolle gibt Bonus. ★ Ruf " + repStr(S.rep) + " gibt +" + repBonusPct(S.rep) + " % auf jede Ausfahrt – Fundstücke persönlich ins Fundbüro bringen erhöht den Ruf.");
     if(S.theme === "boss") addLog("★ CHEF-NACHT: Der Depot-Chef schaut zu! Zielwerte 90/94/90, dafür +35 % Belohnung und +80 Depotgeld bei erreichtem Ziel.", "good");
     sndDispatch();
     saveGame();
