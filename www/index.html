@@ -345,7 +345,7 @@
     .tut-legend-card small{ font-size:10.5px; }
   }
 
-  /* ---------- App Store plan ---------- */
+  /* ---------- Karten /* ---------- App Store plan ---------- */ Listen ---------- */
   .check-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
   @media (max-width:820px){ .check-grid{ grid-template-columns:1fr; } }
   .check-list{ list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; }
@@ -502,7 +502,6 @@
   .menu-grid .btn{ padding:14px 10px; font-size:16px; border-radius:14px; font-weight:900; min-height:54px; }
   .menu-grid .wide{ grid-column:1/-1; }
   .btn.menu-shop{ background:#3d2c03; border-color:var(--amber); color:#ffd97a; }
-  .btn.menu-plan{ background:#14224a; border-color:#2b447e; color:#cfe0ff; }
   .settings-overlay{ position:fixed; inset:0; z-index:115; display:flex; align-items:center; justify-content:center; background:rgba(5,9,20,.82); padding:16px; }
   .settings-overlay[hidden]{ display:none; }
   .settings-sheet{ width:min(460px,100%); max-height:calc(100dvh - 32px); overflow:auto; background:linear-gradient(180deg,#18264a,#101b36); border:1px solid #33497e; border-radius:20px; padding:22px; box-shadow:0 30px 70px rgba(0,0,0,.65); }
@@ -1846,8 +1845,6 @@
   .log li:nth-child(n+4){ display:none; }
   .ach p{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .product p{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  #appstorePlan{ display:none; }
-  #appstorePlan.open{ display:block; }
   .tab-panel[data-panel="mehr"] .card{ margin-bottom:0; }
   footer{ display:none !important; }
 
@@ -3630,8 +3627,7 @@
               <button class="btn primary wide" id="btnStart" type="button">▶ Nacht 1 starten</button>
               <button class="btn tutorial-cta" id="btnTutorialStart" type="button">? Tutorial</button>
               <button class="btn menu-shop" id="btnMenuShop" type="button">Shop · Depotgeld</button>
-              <button class="btn menu-plan" id="btnMenuPlan" type="button">App-Store-Plan</button>
-              <button class="btn" id="btnMenuSettings" type="button">⚙ Einstellungen</button>
+              <button class="btn wide" id="btnMenuSettings" type="button">⚙ Einstellungen</button>
             </div>
             <p class="save-status" id="saveStatus" aria-live="polite">Speicherstand wird geladen …</p>
             <div class="keys">Tastatur: Leertaste = Pause · 1/2/3 = Station · 4 = Endkontrolle · Enter = Ausfahrt</div>
@@ -3861,7 +3857,7 @@
   <section class="tab-panel" data-panel="mehr" aria-label="Mehr" hidden>
     <div class="panel-head">
       <h2>Mehr</h2>
-      <p>Einstellungen, Tutorial und der App-Store-Plan – weg vom Spielgeschehen, aber sofort griffbereit.</p>
+      <p>Einstellungen und Tutorial – weg vom Spielgeschehen, aber sofort griffbereit.</p>
     </div>
     <div class="card">
       <h3>Menü</h3>
@@ -3870,327 +3866,9 @@
         <button class="btn" id="btnTutorial" type="button">? Tutorial</button>
         <button class="btn" id="btnSettings" type="button">⚙ Einstellungen</button>
         <button class="btn" id="btnSound" type="button">Ton: An</button>
-        <button class="btn" id="btnMehrPlan" type="button">App-Store-Plan ansehen</button>
-        <button class="btn" id="btnRestart" type="button">⌂ Hauptmenü</button>
-        <button class="btn" id="btnIntroReplay" type="button" style="grid-column:1/-1">▶ Intro noch einmal ansehen</button>
+        <button class="btn" id="btnRestart" type="button" style="grid-column:1/-1">⌂ Hauptmenü</button>
       </div>
     </div>
-  <!-- App Store roadmap -->
-  <section class="below" id="appstorePlan">
-    <h2>In den App Store bringen</h2>
-    <p class="lead">Ja, das geht – aber nicht, indem man diese Webseite direkt hochlädt. Der sinnvollste Weg für dieses Spiel: <b>zuerst mit Capacitor eine echte iOS-App aus dem vorhandenen Spiel bauen</b> (native Hülle, App-Icon, Startbildschirm, Vollbild, offline spielbar, Fortschritt auf dem Gerät gespeichert) – kein kompletter Neubau in Swift nötig. Das kann ich vorbereiten, <b>ohne dass du jetzt etwas zahlst</b>. Erst wenn du ausdrücklich „Go“ sagst, kommt der kostenpflichtige Teil: Apple Developer Program (99 US-Dollar/Jahr), App Store Connect, StoreKit-Käufe und TestFlight. Der Shop oben ist eine <b>Testversion ohne echte Käufe</b>: Es wird nichts abgebucht, die Währung heißt überall <b>Depotgeld</b>, und alle Wagen, Linien und Namen sind fiktiv – keine fremden Marken.</p>
-    <div class="loop" aria-label="Spielschleife">
-      <span>Wagen kommt an</span><i>→</i><span>Prüfen</span><i>→</i><span>Waschen &amp; reparieren</span><i>→</i><span>Bereitstellen</span><i>→</i><span>Verdienen &amp; ausbauen</span><i>→</i><span>Nächste Nacht</span>
-    </div>
-    <div class="roadmap">
-      <div class="step now">
-        <div class="phase">PHASE 1 · JETZT</div>
-        <h3>Prototyp + Tutorial</h3>
-        <p>Diese Version: Kernschleife, Stationen, Endkontrolle, Fundbüro, Missionsbrett, Chef-Nächte, Wagen-Designs, Ereignisse, Upgrades, Bewertung, Nacht-Fortschritt mit Level und Zielen – und ein geführtes Tutorial, damit neue Spieler sofort verstehen, was zu tun ist.</p>
-      </div>
-      <div class="step">
-        <div class="phase">PHASE 2 · VORBEREITEN, KOSTENLOS</div>
-        <h3>Capacitor-App bauen</h3>
-        <p>Capacitor-Projekt aus diesem Spiel: iOS-Hülle mit Bundle-ID-Entwurf, App-Icon (1024 × 1024, ohne Transparenz), Startbildschirm, Safe-Area/Notch, Vollbild ohne Browser-Leisten, offline spielbar und mit dem vorhandenen lokalen Speicherstand (Fortschritt, Einstellungen und Depotgeld). Dafür braucht es noch <b>kein</b> Apple-Konto und keine Zahlung – nur für den finalen Build später einen Mac mit Xcode oder einen Cloud-Build-Dienst.</p>
-      </div>
-      <div class="step">
-        <div class="phase">PHASE 3 · ERST NACH DEINER FREIGABE</div>
-        <h3>Apple-Konto, StoreKit &amp; TestFlight</h3>
-        <p>Erst nach deiner ausdrücklichen Freigabe: Apple Developer Program für <b>99 US-Dollar pro Jahr</b> abschließen, in App Store Connect die App und alle In-App-Käufe anlegen und den Shop an <b>StoreKit 2</b> anschließen – inklusive Kaufbestätigung, Beleg-/Transaktionsprüfung und „Käufe wiederherstellen“ für dauerhafte Produkte. Danach TestFlight-Beta mit Sandbox-Testkonten: Käufe testen, ohne echtes Geld, Feedback sammeln, Fehler beheben.</p>
-      </div>
-      <div class="step">
-        <div class="phase">PHASE 4</div>
-        <h3>App Store Connect &amp; Release</h3>
-        <p>In App Store Connect: Name, Beschreibung, Keywords, Screenshots, Altersfreigabe, Datenschutz-Angaben („App Privacy“), Prüf-Notizen für Apple und die In-App-Käufe eintragen. Dazu müssen eine öffentliche <b>Datenschutz-URL</b> und eine <b>Support-URL</b> erreichbar sein. Dann Build zur Prüfung einreichen – nach Apples Freigabe ist die App im Store.</p>
-      </div>
-    </div>
-
-    <div class="check-grid">
-      <div class="card">
-        <h2>Schon vorbereitet</h2>
-        <ul class="check-list">
-          <li><span class="mark done">✓</span><span><b>Spielbarer Kern</b> mit Tutorial, drei Schwierigkeitsstufen und Schichtbewertung von S bis D.</span></li>
-          <li><span class="mark done">✓</span><span><b>Touch-Steuerung:</b> Alles funktioniert per Tippen, große Buttons, Layout passt sich ans Handy an.</span></li>
-          <li><span class="mark done">✓</span><span><b>Keine fremden Marken:</b> Linien, Wagen und Ziele sind fiktiv – wichtig, damit Apple (und niemand sonst) nichts beanstandet.</span></li>
-          <li><span class="mark done">✓</span><span><b>Store-Text-Entwurf</b> steht unten und kann direkt kopiert werden.</span></li>
-          <li><span class="mark done">✓</span><span><b>In-App-Kauf-Shop als Testversion:</b> Booster, drei Hochdruckreiniger-Stufen, Depot-Pass und Depotgeld-Pakete mit simulierter Kaufbestätigung und „Käufe wiederherstellen“-Button – so, wie Apple es später verlangt.</span></li>
-          <li><span class="mark done">✓</span><span><b>Speicherstand:</b> Nacht, EP/Level, Depotgeld, Erfolge, Helfer, Depot-Upgrades, Hochdruckreiniger, Wagen-Designs, Depot-Pass, Starter-Paket und Einstellungen werden automatisch auf dem Gerät gespeichert (versioniertes Format, später für Capacitor Preferences übernommen) – inklusive „Speicherstand löschen“ in den Einstellungen.</span></li>
-          <li><span class="mark done">✓</span><span><b>App-Icon &amp; Store-Screenshots final:</b> Nacht-Depot-Icon ohne Text und ohne Marken plus fünf festgelegte Screenshot-Motive (Nachtschicht, Stationen, Fundbüro &amp; Missionen, Chef-Nacht &amp; Wetter, Designs &amp; Upgrades) – unten im App-Store-Bereich, inklusive Exportgrößen für App Store Connect.</span></li>
-          <li><span class="mark todo">…</span><span><b>Als Nächstes von mir (ohne Kosten für dich):</b> Startbildschirm in der Capacitor-App sowie Entwürfe für Datenschutz- und Support-Seite.</span></li>
-          <li><span class="mark todo">…</span><span><b>StoreKit-Anschluss vorbereiten:</b> Produkt-IDs, Kauf-/Restore-Logik und Entitlements so bauen, dass sie in Phase 3 nur noch mit deinem Apple-Konto verbunden werden müssen. Im Prototyp bleibt alles simuliert – keine echten Käufe.</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <h2>Braucht dich persönlich</h2>
-        <ul class="check-list">
-          <li><span class="mark you">!</span><span><b>Apple Developer Program:</b> 99 US-Dollar pro Jahr – <b>erst nach deiner ausdrücklichen Freigabe</b> abschließen, nicht jetzt. Ohne Mitgliedschaft darf man nichts im App Store veröffentlichen; Vertrag und Zahlung laufen über dich persönlich.</span></li>
-          <li><span class="mark you">!</span><span><b>Mac mit Xcode</b> für den finalen iOS-Build und das Hochladen (oder ein Cloud-Build-Dienst als Alternative).</span></li>
-          <li><span class="mark you">!</span><span><b>Steuer- und Bankdaten</b> in App Store Connect (Paid-Apps-Vertrag), sobald die App etwas kosten oder In-App-Käufe haben soll. Apple behält einen Anteil vom Umsatz und zahlt den Rest aus.</span></li>
-          <li><span class="mark you">!</span><span><b>Datenschutz- &amp; Support-URL:</b> Zwei öffentlich erreichbare Seiten (HTTPS) sind für die Einreichung Pflicht. Texte kann ich vorbereiten; veröffentlicht werden sie unter deiner Verantwortung.</span></li>
-          <li><span class="mark you">!</span><span><b>Entscheidungen:</b> App-Name endgültig, Preis (z. B. kostenlos zum Start oder 2,99 €) und ob es später eine Android-Version im Google Play Store geben soll.</span></li>
-          <li><span class="mark you">!</span><span><b>Gewerbe, Steuern &amp; WKO vorher klären:</b> Bevor mit der App Geld verdient wird (Paid App oder In-App-Käufe), Gewerbe/Anmeldung, Finanzamt, SVS und Umsatzsteuer-Fragen mit der WKO (Gründerservice) bzw. Steuerberatung klären – auch im Verhältnis zu deinem Dienstverhältnis. Erst dann kostenpflichtig veröffentlichen.</span></li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="card store-draft">
-      <h2>Entwurf für den App-Store-Eintrag</h2>
-      <p style="color:var(--muted);font-size:14.5px;line-height:1.55;margin:6px 0 4px;font-weight:500">So könnte die Store-Seite aussehen. Einfach kopieren und später in App Store Connect einfügen – der Name bleibt unter Apples 30-Zeichen-Grenze, Feinschliff machen wir, wenn die App gebaut ist.</p>
-      <div class="store-field">
-        <div class="sf-head"><span class="sf-label">App-Name</span><button class="btn copy-btn" type="button" data-copy="storeName">Kopieren</button></div>
-        <div class="sf-value" id="storeName">Night Shift: Tram Depot</div>
-      </div>
-      <div class="store-field">
-        <div class="sf-head"><span class="sf-label">Untertitel</span><button class="btn copy-btn" type="button" data-copy="storeSubtitle">Kopieren</button></div>
-        <div class="sf-value" id="storeSubtitle">Straßenbahn-Depot Simulator</div>
-      </div>
-      <div class="store-field">
-        <div class="sf-head"><span class="sf-label">Beschreibung</span><button class="btn copy-btn" type="button" data-copy="storeDesc">Kopieren</button></div>
-        <div class="sf-value small" id="storeDesc">22:00 Uhr, Feierabend für die Stadt – Schichtbeginn für dich. Die letzten Straßenbahnen rollen schmutzig und mit Störungen ins Depot, und bis 06:00 muss jeder Wagen gewaschen, repariert und bereit für den Morgenverkehr sein. Plane Waschanlage, Werkstatt und Innenreinigung, mache die freiwillige Endkontrolle für Bonus, gib vergessene Sachen im Fundbüro ab, schaffe die Missionen am Missionsbrett und bestehe jede dritte Nacht die Chef-Nacht. Investiere dein Budget in Upgrades und schalte neue Wagen-Designs frei. Schaffst du die perfekte Nachtschicht mit S-Bewertung?</div>
-      </div>
-      <div class="store-field">
-        <div class="sf-head"><span class="sf-label">Suchbegriffe</span><button class="btn copy-btn" type="button" data-copy="storeKeywords">Kopieren</button></div>
-        <div class="sf-value small" id="storeKeywords">Straßenbahn, Simulator, Depot, Nachtschicht, Tram, Management, Werkstatt, Stadtverkehr</div>
-      </div>
-    </div>
-
-    <div class="card store-draft" id="storeMockups">
-      <h2>App-Icon &amp; Store-Screenshots – final</h2>
-      <p style="color:var(--muted);font-size:14.5px;line-height:1.55;margin:6px 0 4px;font-weight:500">Festgelegt und fertig gestaltet: ein allgemeines Nacht-Depot mit roter Straßenbahn, Mond und Hallenlicht – ohne Stadtbezug, ohne fremde Marken und ohne Text im Icon, damit es auch ganz klein auf dem Startbildschirm sofort erkennbar ist. Die fünf Screenshots zeigen genau die Stärken des Spiels.</p>
-
-      <!-- Wiederverwendbare Grafiken: finales Icon + Wagen-Silhouette -->
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-        <defs>
-          <linearGradient id="iconSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#1b2c55"/><stop offset="55%" stop-color="#101f42"/><stop offset="100%" stop-color="#081020"/>
-          </linearGradient>
-          <radialGradient id="iconGlow" cx="50%" cy="38%" r="55%">
-            <stop offset="0%" stop-color="#ffd97a" stop-opacity=".5"/><stop offset="100%" stop-color="#ffd97a" stop-opacity="0"/>
-          </radialGradient>
-          <linearGradient id="iconTram" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ff4b52"/><stop offset="100%" stop-color="#c41620"/>
-          </linearGradient>
-          <symbol id="finalAppIcon" viewBox="0 0 512 512">
-            <rect width="512" height="512" fill="url(#iconSky)"/>
-            <rect width="512" height="512" fill="url(#iconGlow)"/>
-            <g fill="#dbe7ff"><circle cx="62" cy="66" r="4"/><circle cx="140" cy="42" r="3"/><circle cx="452" cy="150" r="3.5"/><circle cx="38" cy="168" r="3"/><circle cx="398" cy="52" r="2.6"/></g>
-            <circle cx="424" cy="82" r="38" fill="#ffe9a8"/>
-            <circle cx="408" cy="70" r="34" fill="#16264c"/>
-            <path d="M36 448 L36 238 Q36 108 256 108 Q476 108 476 238 L476 448 L430 448 L430 244 Q430 152 256 152 Q82 152 82 244 L82 448 Z" fill="#0d1834" stroke="#3a548f" stroke-width="7"/>
-            <g fill="#ffd97a"><circle cx="128" cy="196" r="9"/><circle cx="256" cy="168" r="9"/><circle cx="384" cy="196" r="9"/></g>
-            <path d="M0 448 L512 448 L512 512 L0 512 Z" fill="#060b18"/>
-            <path d="M96 512 L216 448 M416 512 L296 448" stroke="#8fa5cf" stroke-width="9" stroke-linecap="round"/>
-            <g stroke="#9fb0d4" stroke-width="10" stroke-linecap="round" fill="none">
-              <path d="M196 268 L256 208 L316 268"/><path d="M214 238 L298 238"/>
-            </g>
-            <rect x="226" y="196" width="60" height="12" rx="6" fill="#cfe0ff"/>
-            <rect x="66" y="268" width="380" height="128" rx="34" fill="url(#iconTram)"/>
-            <rect x="66" y="348" width="380" height="48" rx="24" fill="#f4f6fb"/>
-            <g fill="#ffe9a8">
-              <rect x="96" y="290" width="52" height="44" rx="9"/><rect x="164" y="290" width="52" height="44" rx="9"/>
-              <rect x="232" y="290" width="52" height="44" rx="9"/><rect x="300" y="290" width="52" height="44" rx="9"/>
-              <rect x="368" y="290" width="52" height="44" rx="9"/>
-            </g>
-            <circle cx="102" cy="372" r="13" fill="#ffd97a"/><circle cx="410" cy="372" r="13" fill="#ffd97a"/>
-            <rect x="92" y="396" width="328" height="18" rx="9" fill="#141c30"/>
-            <circle cx="150" cy="428" r="24" fill="#0a0f1e" stroke="#54688f" stroke-width="8"/>
-            <circle cx="362" cy="428" r="24" fill="#0a0f1e" stroke="#54688f" stroke-width="8"/>
-          </symbol>
-          <symbol id="tramSide" viewBox="0 0 220 96">
-            <ellipse cx="110" cy="91" rx="96" ry="4" fill="#050a18" opacity=".4"/>
-            <g stroke="#9fb0d4" stroke-width="3" fill="none" stroke-linecap="round">
-              <path d="M98 19 L110 9 L122 19 M104 9 L110 19 L116 9"/>
-            </g>
-            <line x1="96" y1="5" x2="124" y2="5" stroke="#cfe0ff" stroke-width="4" stroke-linecap="round"/>
-            <rect x="38" y="13" width="38" height="7" rx="3" fill="#22345e"/>
-            <path d="M14 76 V34 Q14 20 30 19 H182 Q202 19 210 36 Q215 49 213 64 Q212 76 200 76 Z" fill="currentColor"/>
-            <path d="M14 59 H214 L213 67 H14 Z" fill="#f4f6fb"/>
-            <rect x="158" y="22" width="50" height="12" rx="2.5" fill="#0a0a12"/>
-            <text x="183" y="31.5" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9.5" font-weight="700" fill="#ffb020">12 Hafen</text>
-            <g fill="#bfe3ff">
-              <rect x="20" y="33" width="17" height="20" rx="3"/><rect x="42" y="33" width="17" height="20" rx="3"/>
-              <rect x="97" y="33" width="16" height="20" rx="3"/><rect x="118" y="33" width="14" height="20" rx="3"/>
-              <rect x="168" y="37" width="17" height="16" rx="3"/>
-              <path d="M190 37 H201 Q207 44 206.5 53 H190 Z"/>
-            </g>
-            <g>
-              <rect x="64" y="32" width="28" height="43" fill="rgba(0,0,0,.18)" stroke="rgba(0,0,0,.4)" stroke-width="1.6"/>
-              <rect x="67" y="35" width="22" height="19" rx="2.5" fill="#bfe3ff"/>
-              <line x1="78" y1="32" x2="78" y2="75" stroke="rgba(0,0,0,.45)" stroke-width="2"/>
-              <rect x="136" y="32" width="28" height="43" fill="rgba(0,0,0,.18)" stroke="rgba(0,0,0,.4)" stroke-width="1.6"/>
-              <rect x="139" y="35" width="22" height="19" rx="2.5" fill="#bfe3ff"/>
-              <line x1="150" y1="32" x2="150" y2="75" stroke="rgba(0,0,0,.45)" stroke-width="2"/>
-            </g>
-            <path d="M206 34 Q214 30 215 23" fill="none" stroke="#141c30" stroke-width="2.4"/>
-            <rect x="211" y="15" width="7" height="11" rx="2.5" fill="#141c30" stroke="#9fb0d4" stroke-width="1.4"/>
-            <circle cx="210" cy="58" r="3.6" fill="#fff3b0" stroke="#ffb020" stroke-width="1.4"/>
-            <circle cx="15.5" cy="58" r="2.6" fill="#ff4b52"/>
-            <rect x="30" y="73" width="40" height="10" rx="3.5" fill="#10182c"/>
-            <rect x="150" y="73" width="40" height="10" rx="3.5" fill="#10182c"/>
-            <g fill="#05080f" stroke="#54688f" stroke-width="2.2">
-              <circle cx="41" cy="85" r="6.5"/><circle cx="59" cy="85" r="6.5"/>
-              <circle cx="161" cy="85" r="6.5"/><circle cx="179" cy="85" r="6.5"/>
-            </g>
-          </symbol>
-        </defs>
-      </svg>
-
-      <div class="mock-wrap">
-        <div class="icon-preview">
-          <div class="app-icon" role="img" aria-label="Finales App-Icon: rote Straßenbahn unter einem Depot-Bogen bei Nacht, mit Mond und warmem Hallenlicht">
-            <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#finalAppIcon"/></svg>
-          </div>
-          <div style="font-weight:900;margin-top:12px;font-size:17px">Night Shift: Tram Depot</div>
-          <div style="color:var(--dim);font-size:12.5px;font-weight:700">Straßenbahn-Depot Simulator</div>
-          <div class="icon-sizes">
-            <figure><div class="app-icon small" aria-hidden="true"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#finalAppIcon"/></svg></div><figcaption>Startbildschirm</figcaption></figure>
-            <figure><div class="app-icon tiny" aria-hidden="true"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#finalAppIcon"/></svg></div><figcaption>Klein</figcaption></figure>
-          </div>
-        </div>
-        <div class="icon-specs">
-          <h3>So ist das Icon final festgelegt</h3>
-          <p>Große rote Straßenbahn als Blickfang, Depot-Bogen und Mond für die Nachtschicht, warme Fenster für das „Licht im Depot“-Gefühl. Kein Schriftzug, kein Logo, keine Stadt – dadurch bleibt es in jeder Größe lesbar und passt zu jeder Stadt weltweit.</p>
-          <div class="spec-chips" aria-label="Icon-Exportvorgaben">
-            <span>Export <b>1024 × 1024</b></span>
-            <span>PNG, <b>ohne Transparenz</b></span>
-            <span><b>Ohne Text</b> im Icon</span>
-            <span>Eigenes Motiv, <b>keine Marken</b></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="phones">
-        <figure class="phone"><div class="phone-screen">
-          <div class="shot-kicker">22:00 · Schichtbeginn</div>
-          <h4>11 Wagen.<br>Eine <span class="red">Nacht.</span></h4>
-          <p>Alle Straßenbahnen bereit bis 06:00 – schaffst du das?</p>
-          <div class="mock-hud"><span>22:00</span><span>€ 1.500</span><span>0/11</span></div>
-          <div class="mock-scene">
-            <span class="zone-tag">Depot</span><span class="moon" aria-hidden="true"></span>
-            <svg class="shot-tram" viewBox="0 0 220 96" style="color:#d9232e" aria-hidden="true"><use href="#tramSide"/></svg>
-            <div class="mock-tracks" aria-hidden="true"></div>
-          </div>
-          <div class="mock-row"><span>Linie 2 · Hauptbahnhof</span><span>04:35</span></div>
-          <div class="mock-row"><span>Linie 6 · Altstadt</span><span>05:10</span></div>
-          <div class="mock-btn">Nacht fortsetzen</div>
-        </div><figcaption>Screenshot 1 · Nachtschicht im Depot</figcaption></figure>
-
-        <figure class="phone"><div class="phone-screen">
-          <div class="shot-kicker">Deine Stationen</div>
-          <h4>Waschen.<br>Reparieren. <span class="teal">Ausfahren.</span></h4>
-          <p>Plane jede Station – die Abfahrt wartet nicht.</p>
-          <div class="station">
-            <div class="st-head"><span>Waschanlage</span><span>100 %</span></div>
-            <div class="mock-bar"><i style="width:100%"></i></div>
-          </div>
-          <div class="station">
-            <div class="st-head"><span>Werkstatt</span><span>läuft …</span></div>
-            <p>Türstörung wird behoben</p>
-            <div class="mock-bar"><i style="width:68%"></i></div>
-          </div>
-          <div class="station">
-            <div class="st-head"><span>Innenreinigung</span><span>wartet</span></div>
-            <div class="mock-bar"><i style="width:24%"></i></div>
-          </div>
-          <div class="mock-row"><span>Endkontrolle</span><span class="ok">Bonus ✓</span></div>
-          <div class="mock-btn green">Bereit zur Ausfahrt</div>
-        </div><figcaption>Screenshot 2 · Waschen, Reparieren, Ausfahren</figcaption></figure>
-
-        <figure class="phone"><div class="phone-screen">
-          <div class="shot-kicker">Kleine Geschichten</div>
-          <h4>Fundbüro &amp;<br><span class="amber">Missionen</span></h4>
-          <p>Vergessene Sachen abgeben, Nachtziele schaffen, Depotgeld verdienen.</p>
-          <div class="mock-zone">
-            <b>Fundbüro</b>
-            <p style="margin-top:6px">Regenschirm in Wagen 704 gefunden.</p>
-            <div class="mock-row"><span>Im Fundbüro abgeben</span><span class="ok">+ Ruf</span></div>
-            <div class="mock-row"><span>Im Wagen lassen</span><span>± 0</span></div>
-          </div>
-          <div class="mock-row"><span>5 Wagen pünktlich</span><span>4/5</span></div>
-          <div class="mock-bar amber"><i style="width:80%"></i></div>
-          <div class="mock-row"><span>3 Endkontrollen</span><span class="ok">✓</span></div>
-          <div class="mock-btn amber">Missionen ansehen</div>
-        </div><figcaption>Screenshot 3 · Fundbüro &amp; Missionen</figcaption></figure>
-
-        <figure class="phone"><div class="phone-screen boss">
-          <div class="rain-lines" aria-hidden="true"></div>
-          <div class="shot-kicker">Jede 3. Nacht</div>
-          <h4>Chef-Nacht &amp;<br><span class="amber">Wetter</span></h4>
-          <p>Strengere Ziele, dreckigere Wagen – dafür +50 % Belohnung.</p>
-          <div class="weather-chips">
-            <span class="hot">★ Chef-Nacht</span><span>Regennacht</span><span>Schneenacht</span><span>Fußballnacht</span>
-          </div>
-          <div class="mock-scene">
-            <span class="zone-tag">Prüfung läuft</span>
-            <svg class="shot-tram" viewBox="0 0 220 96" style="color:#6d28b8" aria-hidden="true"><use href="#tramSide"/></svg>
-            <div class="mock-tracks" aria-hidden="true"></div>
-          </div>
-          <div class="mock-row"><span>Nachtziel</span><span>90 / 94 / 90</span></div>
-          <div class="mock-row"><span>Serie</span><span>× 6</span></div>
-          <div class="mock-btn amber">Chef beeindrucken</div>
-        </div><figcaption>Screenshot 4 · Chef-Nacht &amp; Wetter</figcaption></figure>
-
-        <figure class="phone"><div class="phone-screen">
-          <div class="shot-kicker">Dein Fortschritt</div>
-          <h4>Designs &amp;<br><span class="red">Upgrades</span></h4>
-          <p>Fünf Wagen-Designs und ein Depot, das mit dir wächst.</p>
-          <div class="design-row"><svg class="shot-tram mini" viewBox="0 0 220 96" style="color:#2456c8" aria-hidden="true"><use href="#tramSide"/></svg><b>Nachtblau</b><span>◉ 150</span></div>
-          <div class="design-row"><svg class="shot-tram mini" viewBox="0 0 220 96" style="color:#0f9b8e" aria-hidden="true"><use href="#tramSide"/></svg><b>Mint</b><span>◉ 350</span></div>
-          <div class="design-row"><svg class="shot-tram mini" viewBox="0 0 220 96" style="color:#6d28b8" aria-hidden="true"><use href="#tramSide"/></svg><b>Festwagen</b><span>◉ 500</span></div>
-          <div class="mock-row"><span>Depot-Stufe</span><span>4 / 6</span></div>
-          <div class="mock-bar"><i style="width:66%"></i></div>
-          <div class="mock-btn teal">Depot ausbauen</div>
-        </div><figcaption>Screenshot 5 · Designs &amp; Upgrades</figcaption></figure>
-      </div>
-
-      <div class="export-note"><b>Export für App Store Connect:</b> Icon als 1024 × 1024 PNG ohne Transparenz. Screenshots in dieser Reihenfolge als 1320 × 2868 (6,9″-iPhone) und 1284 × 2778 (6,5″-iPhone) aus der echten App aufnehmen – Motive, Texte und Reihenfolge stehen damit final fest.</div>
-    </div>
-
-    <div class="card store-draft">
-      <h2>In-App-Käufe: Katalog &amp; Regeln</h2>
-      <p style="color:var(--muted);font-size:14.5px;line-height:1.55;margin:6px 0 4px;font-weight:500">So ist der Shop geplant – oben im Spiel kannst du ihn schon als Testversion ausprobieren. Wichtig für die Fairness (und für Apples Prüfung): <b>Das Spiel ist ohne einen einzigen Kauf komplett schaffbar.</b> Booster und Hochdruckreiniger machen es nur schneller und bequemer. Es gibt keine Zufalls-Lootboxen, bei denen man nicht weiß, was man bekommt.</p>
-      <table class="iap-table">
-        <thead><tr><th>Produkt</th><th>Typ</th><th>Preis</th><th>Produkt-ID (Entwurf)</th></tr></thead>
-        <tbody>
-          <tr><td class="pname">200 Depotgeld</td><td class="ptype">Verbrauchbar</td><td class="price">0,99 €</td><td class="pid">nightshift.tramdepot.depotgeld200</td></tr>
-          <tr><td class="pname">1.200 Depotgeld</td><td class="ptype">Verbrauchbar</td><td class="price">4,99 €</td><td class="pid">nightshift.tramdepot.depotgeld1200</td></tr>
-          <tr><td class="pname">3.500 Depotgeld</td><td class="ptype">Verbrauchbar</td><td class="price">9,99 €</td><td class="pid">nightshift.tramdepot.depotgeld3500</td></tr>
-          <tr><td class="pname">Starter-Paket (500 Depotgeld + Booster + TurboJet 3000)</td><td class="ptype">Einmalig</td><td class="price">2,99 €</td><td class="pid">nightshift.tramdepot.starter</td></tr>
-          <tr><td class="pname">TurboJet 3000 Hochdruckreiniger</td><td class="ptype">Dauerhaft</td><td class="price">1,99 €</td><td class="pid">nightshift.tramdepot.turbojet</td></tr>
-          <tr><td class="pname">HydroBlast X9 Hochdruckreiniger</td><td class="ptype">Dauerhaft</td><td class="price">4,99 €</td><td class="pid">nightshift.tramdepot.hydroblast</td></tr>
-          <tr><td class="pname">Turbo-Waschanlage X</td><td class="ptype">Dauerhaft</td><td class="price">9,99 €</td><td class="pid">nightshift.tramdepot.turbowashx</td></tr>
-          <tr><td class="pname">Depot-Pass</td><td class="ptype">Dauerhaft</td><td class="price">6,99 €</td><td class="pid">nightshift.tramdepot.depotpass</td></tr>
-        </tbody>
-      </table>
-      <ul class="check-list">
-        <li><span class="mark done">✓</span><span><b>Booster kosten Depotgeld, keine Euro:</b> Extra-Zeit, Turbo-Schicht, Zeitstopp, Sofort-Bereit und der Depot-Reset werden mit Depotgeld bezahlt, das man auch durch Spielen verdient (pro Ausfahrt und für gute Schichtnoten).</span></li>
-        <li><span class="mark todo">…</span><span><b>StoreKit 2 einbauen:</b> In der echten App laufen alle Käufe über Apples System – Kaufbestätigung mit Face ID, Transaktionsprüfung, Entitlements beim App-Start laden und „Käufe wiederherstellen“ für dauerhafte Produkte (Hochdruckreiniger, Depot-Pass, Starter-Paket-Anspruch). Verbrauchbares Depotgeld/Booster wird nicht wiederhergestellt und nicht doppelt gutgeschrieben. Externe Zahlungslinks für digitale Güter sind im App Store nicht erlaubt.</span></li>
-        <li><span class="mark todo">…</span><span><b>Produkte in App Store Connect anlegen:</b> Jedes Produkt braucht Name, Beschreibung, Preisstufe und ein Prüf-Screenshot. Die Produkt-IDs oben sind Entwürfe und werden an die endgültige Bundle-ID angepasst.</span></li>
-        <li><span class="mark you">!</span><span><b>Apples Anteil:</b> Apple behält 30 % von jedem Kauf – über das Small-Business-Programm sind es 15 %, solange der Jahresumsatz unter 1 Mio. US-Dollar bleibt. Die Preise oben verstehen sich inkl. Mehrwertsteuer, wie im App Store üblich.</span></li>
-        <li><span class="mark you">!</span><span><b>Sandbox-Tester &amp; Steuerdaten:</b> Zum Testen der Käufe legst du in App Store Connect Sandbox-Testkonten an und testest über TestFlight; für echte Auszahlungen müssen vorher Bank- und Steuerdaten hinterlegt und Gewerbe/Steuern geklärt sein.</span></li>
-        <li><span class="mark done">✓</span><span><b>Keine fremden Marken im Store-Auftritt:</b> Fiktive Wagen, Linien und Namen, eigenes Icon und eigene Screenshots – keine Logos oder Namen realer Verkehrsbetriebe oder Hersteller.</span></li>
-      </ul>
-    </div>
-    <div class="features">
-      <div class="feature">
-        <h3>Eine Stadt, ein Depot, deine Nacht</h3>
-        <p>Allgemein gehaltene Stadt mit fiktiven Linien, Zielen und Wagen – kein bestimmter Ort und keine realen Verkehrsbetriebe, damit das Spiel überall eigenständig verkauft werden kann.</p>
-      </div>
-      <div class="feature">
-        <h3>Jede Nacht anders</h3>
-        <p>Ruhige Nacht, Regen, Schnee, Fußballnacht – und jede dritte Nacht die Chef-Nacht mit strengeren Zielen und großem Bonus. Dazu Missionsbrett, Fundbüro, Endkontrolle, Serien-Boni und Team-Helfer, die du freischaltest.</p>
-      </div>
-      <div class="feature">
-        <h3>Entspannt oder Rush Hour</h3>
-        <p>Gemütliches Simulator-Gefühl für Feierabend-Spieler – oder harter Zeitdruck mit knappen Abfahrten für alle, die es wissen wollen.</p>
-      </div>
-    </div>
-  </section>
-
-  <footer>
-    Arbeitsname „Night Shift: Tram Depot“ · Spielbarer Prototyp mit Tutorial und Shop-Testversion (keine echten Käufe), vorbereitet für eine spätere Capacitor-iOS-App.<br>
-    Alle Linien, Wagen und Ziele sind fiktiv und allgemein gehalten – ohne Bezug zu einer bestimmten Stadt.
-  </footer>
   </section>
 </div>
 
@@ -7656,10 +7334,6 @@
     showTab(toastTab || "fund");
   });
   $("btnShopPanel").addEventListener("click", openShop);
-  $("btnMehrPlan").addEventListener("click", function(){
-    $("appstorePlan").classList.add("open");
-    $("appstorePlan").scrollIntoView({ behavior:"smooth", block:"start" });
-  });
   $("btnStart").addEventListener("click", startShift);
   $("btnAgain").addEventListener("click", function(){ consumeCompletedNight(); startShift(); });
   $("btnRestart").addEventListener("click", function(){
@@ -7752,11 +7426,6 @@
   $("toggleSound").addEventListener("click", function(){ SETTINGS.sound = !SETTINGS.sound; applySettings(); saveGame(); if(SETTINGS.sound){ unlockAudio(); } });
   $("toggleHints").addEventListener("click", function(){ SETTINGS.hints = !SETTINGS.hints; applySettings(); saveGame(); renderAll(); });
   $("btnMenuShop").addEventListener("click", openShop);
-  $("btnMenuPlan").addEventListener("click", function(){
-    showTab("mehr");
-    $("appstorePlan").classList.add("open");
-    setTimeout(function(){ $("appstorePlan").scrollIntoView({ behavior:"smooth", block:"start" }); }, 60);
-  });
   $("btnTutorial").addEventListener("click", tutStart);
   $("btnTutorialStart").addEventListener("click", tutStart);
   $("tutNext").addEventListener("click", function(){
@@ -7961,7 +7630,6 @@
       e.preventDefault(); endIntro();
     }
   });
-  $("btnIntroReplay").addEventListener("click", function(){ playIntro(true); });
 
   loadSave();
   document.querySelectorAll("[data-diff]").forEach(function(x){
