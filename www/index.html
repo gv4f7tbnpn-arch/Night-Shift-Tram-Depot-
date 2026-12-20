@@ -617,9 +617,9 @@
   .big-buy .bb-sub{
     margin-top:8px; font-size:16px; font-weight:600; color:var(--muted); line-height:1.45;
   }
-  /* Rock-Feier nur bei Echtgeld-Käufen über 5 €: riesiger
+  /* Rock-Feier nur bei Echtgeld-Käufen über 4 €: riesiger
      „Du rockst!“-Stempel über der Kauf-Karte, leicht schräg,
-     mit Einstempel- + Wackel-Animation zum Gitarren-Solo. */
+     mit Einstempel- + Wackel-Animation zum E-Gitarren-Riff. */
   .big-buy .bb-rock{
     position:absolute; left:50%; top:9%; z-index:3;
     font-size:clamp(44px, 13vw, 84px); font-weight:900; letter-spacing:.01em;
@@ -7286,10 +7286,11 @@
     });
   }
   function sndBuyEuro(priceVal){ /* Echtgeld-Kauf nach Preis-Stufe:
-       Basis = warme Erfolgs-Fanfare. Über 3 €: Trompeten-Fanfare
-       obendrauf. Über 5 €: verzerrtes Gitarren-Solo (Rock-Feier mit
-       „Du rockst!“-Animation, siehe bigBuyCelebrate). */
-    var big = priceVal > 3, rock = priceVal > 5;
+       Basis = warme Erfolgs-Fanfare. Über 2 €: Trompeten-Fanfare
+       obendrauf. Über 4 €: verzerrtes E-Gitarren-Riff (Rock-Feier mit
+       „Du rockst!“-Animation, siehe bigBuyCelebrate). Darunter
+       (bis 2 €) gibt es statt eines Sonder-Sounds Konfetti. */
+    var big = priceVal > 2, rock = priceVal > 4;
     withAudio(function(ctx){
       /* Aufsteigende Fanfare in C-Dur, warm und voll */
       tone(523, 0.18, 0, "triangle", 0.075);
@@ -7313,39 +7314,88 @@
         o.connect(f); f.connect(g); g.connect(masterGain || ctx.destination);
         o.start(t); o.stop(t + dur + 0.05);
       }
-      function guitarNote(freq, delay, dur, vol, bendTo){
-        var t = ctx.currentTime + 0.01 + delay;
-        var o = ctx.createOscillator(), f = ctx.createBiquadFilter(),
-            shaper = ctx.createWaveShaper(), g = ctx.createGain();
-        o.type = "sawtooth";
-        o.frequency.setValueAtTime(freq, t);
-        if(bendTo) o.frequency.exponentialRampToValueAtTime(bendTo, t + dur * 0.85);
+      /* E-Gitarren-Riff statt Solo-Melodie: Powerchords (Grundton +
+         Quinte + Oktave) über starker Verzerrung, dazu kurze,
+         abgedämpfte Palm-Mute-Anschläge („Chugs") auf der tiefen
+         E-Saite als treibender Puls. muted = kurz, dunkel und
+         trocken abgehackt; offen = breit und länger klingend. */
+      function riffDistortion(){
         var curve = new Float32Array(256);
         for(var i = 0; i < 256; i++){
           var x = i / 128 - 1;
-          curve[i] = Math.tanh(2.6 * x);
+          curve[i] = Math.tanh(4.2 * x);
         }
-        shaper.curve = curve;
-        f.type = "lowpass"; f.frequency.value = 3400; f.Q.value = 1.1;
+        return curve;
+      }
+      var riffCurve = riffDistortion();
+      function riffChord(root, delay, dur, vol, muted){
+        var t = ctx.currentTime + 0.01 + delay;
+        var f = ctx.createBiquadFilter(),
+            shaper = ctx.createWaveShaper(), g = ctx.createGain();
+        shaper.curve = riffCurve;
+        f.type = "lowpass"; f.Q.value = 1.0;
+        f.frequency.setValueAtTime(muted ? 950 : 3000, t);
+        f.frequency.exponentialRampToValueAtTime(muted ? 420 : 1700, t + dur);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(vol, t + 0.018);
-        g.gain.setValueAtTime(vol * 0.8, Math.max(t + 0.02, t + dur - 0.05));
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+        if(muted){
+          g.gain.exponentialRampToValueAtTime(vol * 0.25, t + dur * 0.55);
+        }else{
+          g.gain.setValueAtTime(vol * 0.82, Math.max(t + 0.02, t + dur - 0.06));
+        }
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(shaper); shaper.connect(f); f.connect(g); g.connect(masterGain || ctx.destination);
-        o.start(t); o.stop(t + dur + 0.05);
+        shaper.connect(f); f.connect(g); g.connect(masterGain || ctx.destination);
+        /* Powerchord: Grundton, Quinte, Oktave */
+        var parts = [root, root * 1.5, root * 2];
+        for(var p = 0; p < parts.length; p++){
+          var o = ctx.createOscillator();
+          o.type = "sawtooth"; o.frequency.value = parts[p];
+          o.connect(shaper); o.start(t); o.stop(t + dur + 0.05);
+        }
+        /* Plektrum-Anschlag als kurzes Kratzen obendrauf */
+        fxNoise(ctx, delay, 0.03, "highpass", 2800, 3600, muted ? 0.016 : 0.022, 1.2);
+      }
+      function riffChug(delay){
+        /* Palm-Mute auf der tiefen E-Saite: nur Grundton + Oktave,
+           sehr kurz und dunkel – der „Tschak"-Puls des Riffs. */
+        riffChord(82.41, delay, 0.11, 0.085, true);
       }
       if(rock){
-        /* Gitarren-Solo: schneller Lauf rauf, Bend, langer Schlusston
-           mit Vibrato-artigem Ausklang – ca. 2 s Rock. */
-        fxThump(ctx, 0.02, 130, 60, 0.24, 0.3);
-        guitarNote(659, 0.05, 0.16, 0.085);          /* E5 */
-        guitarNote(784, 0.19, 0.16, 0.09);           /* G5 */
-        guitarNote(880, 0.33, 0.16, 0.095);          /* A5 */
-        guitarNote(988, 0.47, 0.22, 0.1, 1109);      /* B5 → C#6 Bend */
-        guitarNote(1319, 0.72, 0.3, 0.1);            /* E6 */
-        guitarNote(1175, 1.0, 0.18, 0.09);           /* D6 */
-        guitarNote(1319, 1.16, 0.85, 0.105, 1245);   /* E6 Schlusston, leichter Bend runter */
-        fxNoise(ctx, 1.2, 0.5, "bandpass", 2600, 4200, 0.012, 1.2);
+        /* E-Gitarren-Riff in E-Moll, zwei Takte im Achtel-Puls
+           (Achtel ≈ 0,195 s): Chugs auf E, offene Powerchords als
+           Antworten (G, A, dann B–A–G–A als Drehung) und ein fetter
+           offener E-Schlussakkord. Kick auf den Vierteln und
+           Snare-Rauschen auf den Zählzeiten 2 und 4 treiben mit –
+           zusammen ca. 3,1 s, passend zur „Du rockst!"-Feier. */
+        var E = 82.41, G = 98.0, A = 110.0, B = 123.47, st = 0.195;
+        /* Kick: Viertel-Puls unter dem ganzen Riff */
+        for(var k = 0; k < 8; k++) fxThump(ctx, 0.02 + k * st * 2, 140, 52, 0.2, 0.22);
+        /* Snare-Rauschen auf 2 und 4 je Takt */
+        [1, 3, 5, 7].forEach(function(s){
+          fxNoise(ctx, 0.02 + s * st * 2, 0.09, "bandpass", 1900, 1400, 0.028, 1.1);
+        });
+        /* Takt 1: Chug – Chug – offen – Chug – G – Chug – A – Chug */
+        riffChug(0.02);
+        riffChug(0.02 + st);
+        riffChord(E, 0.02 + st * 2, 0.17, 0.105, false);
+        riffChug(0.02 + st * 3);
+        riffChord(G, 0.02 + st * 4, 0.17, 0.105, false);
+        riffChug(0.02 + st * 5);
+        riffChord(A, 0.02 + st * 6, 0.17, 0.105, false);
+        riffChug(0.02 + st * 7);
+        /* Takt 2: Chug – Chug – offen – Drehung B–A–G–A … */
+        riffChug(0.02 + st * 8);
+        riffChug(0.02 + st * 9);
+        riffChord(E, 0.02 + st * 10, 0.17, 0.105, false);
+        riffChord(B, 0.02 + st * 11, 0.17, 0.1, false);
+        riffChord(A, 0.02 + st * 12, 0.17, 0.1, false);
+        riffChord(G, 0.02 + st * 13, 0.17, 0.1, false);
+        riffChord(A, 0.02 + st * 14, 0.16, 0.1, false);
+        /* … und der Schluss: offener E-Powerchord, lang und breit,
+           mit leichtem Abwärts-Slide als Ausklang. */
+        riffChord(E, 0.02 + st * 15, 0.55, 0.115, false);
+        fxThump(ctx, 0.02 + st * 15, 150, 55, 0.22, 0.3);
+        fxNoise(ctx, 0.02 + st * 15 + 0.3, 0.35, "bandpass", 2400, 900, 0.012, 1.2);
       }else if(big){
         /* Trompeten-Fanfare: kurzer Anstoß, dann strahlender Akkord */
         fxThump(ctx, 0.05, 150, 70, 0.2, 0.26);
@@ -7359,7 +7409,7 @@
       }
     });
   }
-  /* Preis-String wie „4,99 €" als Zahl lesen (für die 3-€-Feier) */
+  /* Preis-String wie „4,99 €" als Zahl lesen (für die Preis-Stufen) */
   function euroPriceValue(str){
     var m = /([0-9]+)[.,]([0-9]{2})/.exec(str || "");
     return m ? parseInt(m[1], 10) + parseInt(m[2], 10) / 100 : 0;
@@ -7486,14 +7536,14 @@
         card.appendChild(nm);
       }
       var sub = document.createElement("div"); sub.className = "bb-sub";
-      sub.textContent = rock ? "Gitarren-Solo für dich – was für ein Kauf!"
-        : big ? "Ein richtig großer Kauf – Konfetti-Regen!"
+      sub.textContent = rock ? "E-Gitarren-Riff für dich – was für ein Kauf!"
+        : big ? "Trompeten-Fanfare für deinen Kauf!"
         : kind === "level" ? "Für immer aktiv – stark gemacht!"
-        : kind === "euro" ? "Gehört jetzt dir. Viel Spaß im Depot!"
+        : kind === "euro" ? "Konfetti-Regen für deinen Kauf!"
         : "Gehört jetzt dir – ab ins Depot damit!";
       card.appendChild(sub);
       wrap.appendChild(card);
-      /* Rock-Stempel nur über 5 €: „Du rockst!“ (EN: „You rock!“) */
+      /* Rock-Stempel nur über 4 €: „Du rockst!“ (EN: „You rock!“) */
       if(rock){
         var rockEl = document.createElement("div");
         rockEl.className = "bb-rock";
@@ -10627,8 +10677,9 @@
   }
   /* Kauf-Feier: Depotgeld-Zähler zählt sichtbar hoch + pulsiert.
      Der fette Konfetti-Regen über den GANZEN Bildschirm kommt NUR
-     bei großen Echtgeld-Käufen (über 3 €, withConfetti = true) dazu –
-     kleine Käufe und Depotgeld-Käufe feiern ohne Konfetti. */
+     bei kleinen Echtgeld-Käufen bis 2 € (withConfetti = true) dazu –
+     Käufe über 2 € feiern mit Trompete bzw. über 4 € mit
+     Gitarren-Riff statt Konfetti, Depotgeld-Käufe ohne Konfetti. */
   function shopCelebrate(fromTokens, withConfetti){
     var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(!reduced && withConfetti){
@@ -11259,17 +11310,18 @@
         }
       }
     }
-    /* Über 3 €: Trompeten-Sound + Konfetti-Regen (nur dort, kein Feuer).
-       Über 5 €: Gitarren-Solo + „Du rockst!“-Animation.
-       Darunter: die normale Kauf-Feier ohne Konfetti. */
+    /* Über 4 €: E-Gitarren-Riff + „Du rockst!“-Animation.
+       Über 2 € (bis 4 €): Trompeten-Sound.
+       Bis 2 € / darunter: Konfetti-Regen (nur dort, kein Feuer). */
     var priceVal = euroPriceValue(lastGrantPrice);
-    var bigEuroBuy = priceVal > 3;
-    var rockBuy = priceVal > 5;
-    sndBuyEuro(priceVal); purchaseFx("euro", lastGrantName, bigEuroBuy, rockBuy);
+    var trumpetBuy = priceVal > 2;
+    var rockBuy = priceVal > 4;
+    var confettiBuy = priceVal > 0 && priceVal <= 2;
+    sndBuyEuro(priceVal); purchaseFx("euro", lastGrantName, trumpetBuy, rockBuy);
     lastGrantName = null; lastGrantPrice = null;
     checkAchievements();
     saveGame();
-    shopCelebrate(beforeTokens, bigEuroBuy);
+    shopCelebrate(beforeTokens, confettiBuy);
   }
 
   /* ---------- Werbung ----------
