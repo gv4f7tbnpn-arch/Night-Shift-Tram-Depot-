@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "description": "Night Shift: Tram Depot iOS app prepared with Capacitor",
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  },
+  "name": "night-shift-tram-depot",
+  "private": true,
+  "scripts": {
+    "add:ios": "npx cap add ios",
+    "copy": "npx cap copy ios",
+    "open:ios": "npx cap open ios",
+    "sync": "npx cap sync ios"
+  },
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24"
+  }
+}

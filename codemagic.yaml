@@ -1,0 +1,119 @@
+# Codemagic workflows for Night Shift: Tram Depot (Capacitor iOS)
+#
+# 1) ios-capacitor-simulator  -> kostenloser Test-Build OHNE Apple-Konto,
+#    ohne Signierung und ohne Upload. Ergebnis ist eine Simulator-App (.app),
+#    die NICHT auf einem echten iPhone installiert werden kann.
+# 2) ios-capacitor-testflight -> spaeter, erst mit Apple Developer Program.
+#    Dafuer in Codemagic die Gruppe "appstore" mit diesen Secure-Variablen
+#    anlegen (nie in diese Datei oder ins Repo schreiben):
+#      APP_STORE_CONNECT_PRIVATE_KEY   (.p8 key content)
+#      APP_STORE_CONNECT_KEY_IDENTIFIER
+#      APP_STORE_CONNECT_ISSUER_ID
+#      CERTIFICATE_PRIVATE_KEY         (signing certificate private key)
+workflows:
+  ios-capacitor-simulator:
+    name: iOS Capacitor Simulator (ohne Apple-Konto)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        BUNDLE_ID: "at.constantin.nightshifttramdepot"
+      node: latest
+      xcode: latest
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          npm install
+      - name: Add iOS platform if missing
+        script: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+      - name: Sync Capacitor
+        script: |
+          npx cap sync ios
+      - name: Set app icon and splash
+        script: |
+          cp store-assets/app-icon-1024.png \
+            ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          for f in ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png; do
+            cp store-assets/splash-2732.png "$f"
+          done
+      - name: Build simulator app (unsigned)
+        script: |
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p build/simulator
+          cp -R build/DerivedData/Build/Products/Debug-iphonesimulator/App.app build/simulator/
+          cd build/simulator && zip -r ../NightShiftTramDepot-simulator.zip App.app
+    artifacts:
+      - build/NightShiftTramDepot-simulator.zip
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-capacitor-testflight:
+    name: iOS Capacitor TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - appstore
+      vars:
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        BUNDLE_ID: "at.constantin.nightshifttramdepot"
+      node: latest
+      xcode: latest
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          npm install
+      - name: Add iOS platform if missing
+        script: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+      - name: Sync Capacitor
+        script: |
+          npx cap sync ios
+      - name: Set app icon and splash
+        script: |
+          cp store-assets/app-icon-1024.png \
+            ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          for f in ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png; do
+            cp store-assets/splash-2732.png "$f"
+          done
+      - name: Set up code signing
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Increment build number
+        script: |
+          cd ios/App
+          agvtool new-version -all $(($(app-store-connect get-latest-app-store-build-number "$BUNDLE_ID" 2>/dev/null || echo 0) + 1))
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: true
