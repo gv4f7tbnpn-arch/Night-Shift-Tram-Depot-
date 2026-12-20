@@ -4695,6 +4695,51 @@
   @media (prefers-reduced-motion: reduce){
     body.sheet-open[data-tab="depot"] .panel{ animation:none; }
   }
+
+  /* ============================================================
+     iPad: Wagen-Menü fest integriert statt Wechsel beim Antippen.
+     Befund: Auf dem iPad sprang das Bild beim Antippen eines
+     Wagens ruckartig – das Menü erschien als neue Zeile unter
+     der Szene, die Szene schrumpfte schlagartig auf den Rest-
+     platz, und alle Wagen wurden per fitLayout sofort kleiner
+     neu gezeichnet. Auf dem iPhone fällt das kaum auf, auf dem
+     grossen iPad-Bildschirm wirkt es wie ein harter Wechsel.
+     Jetzt ist der Zuweisungs-Bereich auf iPad-Breite (ab 641 px,
+     also alle iPads inkl. mini, iPhone bleibt unverändert) ein
+     fester Bestandteil des Layouts: eine Zeile mit KONSTANTER
+     Höhe unter der Szene, immer sichtbar. Im Leerlauf zeigt sie
+     „Kein Wagen gewählt / Wagen antippen“ (rendert renderPanel
+     ohnehin), beim Antippen wechseln nur die Inhalte an Ort und
+     Stelle – weich über die vorhandenen Farb-/Balken-Übergänge.
+     Szenenhöhe und Wagengrösse ändern sich dabei nie, also kein
+     Springen, kein Neuzeichnen, kein Überlappen. Zu hoher Inhalt
+     scrollt innen im Bereich, statt die Szene zu verdrängen.
+     Der Schliessen-Button entfällt hier: Der Bereich ist kein
+     Menü mehr, sondern Teil des Bildschirms – man ist nie darin
+     „gefangen“. Auswahl wechseln = anderen Wagen antippen. */
+  @media (min-width:641px){
+    body[data-tab="depot"] .panel{
+      display:block;
+      position:relative; left:auto; right:auto; top:auto; bottom:auto;
+      transform:none; flex:none;
+      width:100%; max-width:760px; margin:0 auto;
+      height:min(484px,
+        calc(var(--app-height, 100dvh) - var(--tabbar-reserve, 80px) - 330px));
+      max-height:none;
+      overflow-y:auto; overflow-x:hidden;
+      border-radius:20px; z-index:5;
+      animation:none;
+    }
+    body.sheet-open[data-tab="depot"] .panel{ animation:none; }
+    /* Karte füllt den festen Bereich; „Ausfahrt geben“ sitzt
+       immer an der Unterkante, Restluft verteilt sich darüber –
+       der Bereich wirkt so in jedem Zustand gleich ruhig. */
+    body[data-tab="depot"] #selCard{
+      display:flex; flex-direction:column; height:100%;
+    }
+    body[data-tab="depot"] #selCard .action.dispatch{ margin-top:auto; }
+    body[data-tab="depot"] .sheet-close{ display:none; }
+  }
 </style>
 </head>
 <body class="intro-lock">
