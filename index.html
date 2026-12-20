@@ -4761,6 +4761,128 @@
     body[data-tab="depot"] #selCard .action.dispatch{ margin-top:auto; }
     body[data-tab="depot"] .sheet-close{ display:none; }
   }
+
+  /* ============================================================
+     Fix-Runde: Ereignis verdeckt + Überlappungs-Audit + Lag.
+     Befund Ereignis (Foto): Das Ereignis-Blatt war ein Bottom-
+     Sheet (align-items:flex-end, z-index 85) und lag damit genau
+     auf dem Wagen-Menü. Auf dem iPad half auch closeSheet()
+     nicht: Das Menü ist dort eine fest angedockte Zeile und
+     bleibt immer sichtbar – Ereignis-Auswahl („Ohne Ersatz
+     arbeiten“ …) und Menü-Buttons (Ausfahrt/Abbrechen) lagen
+     ineinander, die Stations-Fortschrittsbalken des Menüs waren
+     halb verdeckt. Dazu lag die Tab-Leiste (z 90) ÜBER dem
+     Ereignis (z 85): Man konnte mitten in der Pflicht-Entschei-
+     dung den Tab wechseln, das Ereignis verschwand mit dem
+     Depot-Tab und die Schicht blieb für immer angehalten
+     (S.modal). Und der Toast (z 125) konnte sich über das
+     Ereignis-Blatt legen.
+     Jetzt: Das Ereignis ist ein echtes, zentriertes Modal über
+     allem Spiel-UI (z 170, nur Intro/Kauf-Feier liegen höher):
+     undurchsichtiger Hintergrund statt Blur (schneller), Blatt
+     mittig im sicheren Bereich über der Tab-Leiste, innen
+     scrollbar, bei niedrigen Fenstern schrumpft zuerst das
+     Bild, damit Titel + alle Auswahl-Buttons ohne Scrollen
+     sichtbar sind. Das Wagen-Menü tritt per visibility zurück
+     (Layout bleibt stehen, kein Springen/Ruckeln beim Schließen),
+     Toasts warten, bis Start/Ereignis/Schichtende entschieden
+     sind. Die Kosten jeder Wahl stehen weiter auf den Chips
+     im Blatt selbst – Budget-Blick ist nicht nötig.
+     Audit der übrigen Ebenen (alle festen Elemente):
+     HUD (sticky, 40) < Ruf-Leiste (sticky, 39, direkt darunter)
+     < Szene < Wagen-Menü (angedockt im Fluss / mobil fest über
+     der Tab-Leiste) < Tab-Leiste (90) < Shop (110) < Einstel-
+     lungen (115) < Tutorial (120) < Toast (125) < Kauf (130)
+     < Werbung (150) < EREIGNIS (170, neu) < Intro (300).
+     Start/Schichtende blenden HUD/Ruf/Menü bereits per :has aus;
+     Hinweis-/Alarm-/Effekt-Zeile steht im Fluss über der Szene
+     und verdeckt keine Station mehr; Fortschritt (Level/EP/
+     Sterne) liegt im Missionen-Tab ohne Overlay-Konkurrenz.
+     Toast neu positioniert: Er lag bei top 70 px ÜBER der
+     Ruf-/Fortschritts-Leiste – jetzt immer darunter.
+     ============================================================ */
+  #eventOverlay{
+    position:fixed; inset:0; z-index:170;
+    align-items:center; justify-content:center;
+    padding:calc(12px + env(safe-area-inset-top, 0px)) 12px
+            calc(var(--tabbar-reserve, 80px) + 10px);
+    background:linear-gradient(180deg, rgba(3,6,14,.91), rgba(3,6,14,.95));
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  #eventOverlay .sheet{
+    width:min(580px, 100%); max-height:100%;
+    overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch; touch-action:pan-y;
+  }
+  @media (max-height:780px){
+    #eventOverlay .event-art{ height:132px; }
+    #eventOverlay .event-sheet h1{ font-size:24px; }
+    #eventOverlay .event-sheet{ padding:12px 12px 14px; }
+  }
+  @media (max-height:620px){
+    #eventOverlay .event-art{ height:92px; }
+    #eventOverlay .event-sheet p{ font-size:14px; }
+    .event-choices{ margin-top:10px; gap:8px; }
+  }
+  body:has(#eventOverlay:not([hidden])) .panel{ visibility:hidden !important; }
+  body:has(#eventOverlay:not([hidden])) .toast,
+  body:has(#startOverlay:not([hidden])) .toast,
+  body:has(#endOverlay:not([hidden])) .toast{ visibility:hidden !important; }
+  /* Toast unter HUD + Ruf-Leiste (Fortschritt), nicht mehr darüber */
+  .toast{ top:calc(114px + env(safe-area-inset-top, 0px)); }
+  @media (max-width:640px){
+    .toast{ top:calc(122px + env(safe-area-inset-top, 0px)); }
+  }
+
+  /* ============================================================
+     Lag-Fix (CSS-Teil): Weniger Dauer-Repaints auf Touch-Geräten.
+     - will-change:left/top lag vorher auf JEDEM Wagen (11+
+       riesige Ebenen mit SVG + Drop-Shadow) – jetzt nur noch
+       auf dem Wagen, der gerade fährt.
+     - Solange ein Vollbild-Blatt offen ist (Ereignis/Shop/
+       Einstellungen/Kauf/Werbung), pausieren alle Szenen-
+       Animationen: Die Szene ist dann ohnehin verdeckt, ihr
+       Weiteranimieren kostete auf dem iPad nur Akku/Frames.
+     - Auf Touch-Geräten fallen die teuersten Dauer-Effekte weg
+     (Atem-Glow der Szene über die ganze Fläche, Gleis-Glint,
+     Glas-Sweep, Blur hinter der Tab-Leiste über der Szene);
+     Arbeits-Animationen an Stationen/Menschen/Wagen bleiben.
+     ============================================================ */
+  .tram{ will-change:auto; }
+  .tram.moving{ will-change:left, top; }
+  body:has(#eventOverlay:not([hidden])) .scene *,
+  body:has(.shop-overlay:not([hidden])) .scene *,
+  body:has(.settings-overlay:not([hidden])) .scene *,
+  body:has(.purchase-overlay:not([hidden])) .scene *,
+  body:has(.ad-overlay:not([hidden])) .scene *{
+    animation-play-state:paused !important;
+  }
+  /* Wichtig: Die Blätter IN der Szene (Start/Ereignis/Schichtende)
+     sind selbst Szenen-Kinder – ihre Einblend-Animation darf von
+     der Pausen-Regel oben nicht mit eingefroren werden, sonst
+     bliebe das Ereignis-Blatt unsichtbar auf opacity:0 stehen
+     (im Probe-Test genau so aufgetreten). */
+  body:has(#eventOverlay:not([hidden])) .scene .overlay,
+  body:has(#eventOverlay:not([hidden])) .scene .overlay *,
+  body:has(.shop-overlay:not([hidden])) .scene .overlay,
+  body:has(.shop-overlay:not([hidden])) .scene .overlay *,
+  body:has(.settings-overlay:not([hidden])) .scene .overlay,
+  body:has(.settings-overlay:not([hidden])) .scene .overlay *,
+  body:has(.purchase-overlay:not([hidden])) .scene .overlay,
+  body:has(.purchase-overlay:not([hidden])) .scene .overlay *,
+  body:has(.ad-overlay:not([hidden])) .scene .overlay,
+  body:has(.ad-overlay:not([hidden])) .scene .overlay *{
+    animation-play-state:running !important;
+  }
+  @media (pointer:coarse){
+    .scene::before{ animation:none; }
+    .track::after{ display:none; }
+    .glass-sweep{ display:none; }
+    .tabbar{
+      background:rgba(11,18,38,.97);
+      backdrop-filter:none; -webkit-backdrop-filter:none;
+    }
+  }
 </style>
 </head>
 <body class="intro-lock">
@@ -9551,7 +9673,14 @@
     var vv = window.visualViewport;
     var h = vv && vv.height ? vv.height : window.innerHeight;
     if(window.innerHeight && h > window.innerHeight) h = window.innerHeight;
-    if(h > 0) document.documentElement.style.setProperty("--app-height", Math.round(h) + "px");
+    /* Lag-Fix: CSS-Variablen nur bei echter Änderung schreiben –
+       jeder Schreibzugriff startet sonst eine Stil-Neuberechnung
+       der ganzen Seite, und fitLayout läuft über ResizeObserver +
+       visualViewport sehr oft (auf iOS bei jedem Scrollen). */
+    if(h > 0 && fitLayout._appH !== Math.round(h)){
+      fitLayout._appH = Math.round(h);
+      document.documentElement.style.setProperty("--app-height", Math.round(h) + "px");
+    }
     /* HUD-Höhe für die sticky Ruf-/Bonus-Leiste darunter, damit
        sie nie unter der HUD verschwindet (Bonus-Multiplikator). */
     var hud = document.querySelector(".hud");
@@ -9560,7 +9689,10 @@
     var panel = document.querySelector(".panel");
     var sheetH = (panel && document.body.classList.contains("sheet-open"))
       ? panel.offsetHeight : 0;
-    document.body.style.setProperty("--sheet-h", sheetH + "px");
+    if(fitLayout._sheetH !== sheetH){
+      fitLayout._sheetH = sheetH;
+      document.body.style.setProperty("--sheet-h", sheetH + "px");
+    }
     /* Start-Blatt vor der Schicht: Höhe reservieren, damit die
        Depot-Anzeige komplett darüber passt statt oben gekürzt
        hinter dem Blatt zu verschwinden. */
@@ -9583,8 +9715,12 @@
         ? Math.min(240, rect.width * 0.19) /* iPad hochkant: Wagen größer */
         : Math.min(218, rect.width * 0.155);
     var tw = Math.max(42, Math.min(byWidth, rect.height * 0.36));
-    scene.style.setProperty("--tw", Math.round(tw) + "px");
-    scene.dataset.fit = rect.height < 300 ? "tiny" : (rect.height < 390 ? "short" : "normal");
+    if(fitLayout._tw !== Math.round(tw)){
+      fitLayout._tw = Math.round(tw);
+      scene.style.setProperty("--tw", Math.round(tw) + "px");
+    }
+    var fitKind = rect.height < 300 ? "tiny" : (rect.height < 390 ? "short" : "normal");
+    if(scene.dataset.fit !== fitKind) scene.dataset.fit = fitKind;
   }
   function queueFit(){
     if(fitQueued) return;
@@ -9595,7 +9731,11 @@
   window.addEventListener("orientationchange", queueFit);
   if(window.visualViewport){
     window.visualViewport.addEventListener("resize", queueFit);
-    window.visualViewport.addEventListener("scroll", queueFit);
+    /* Lag-Fix: Kein fitLayout mehr bei jedem visualViewport-Scroll –
+       iOS feuert das beim Scrollen laufend, und jede Messung
+       (getBoundingClientRect/offsetHeight) erzwingt ein Reflow,
+       was sich als Scroll-Ruckeln bemerkbar machte. Höhenänderungen
+       (URL-Leiste/Rotation) meldet weiterhin „resize“. */
   }
   /* Dreh-Sperre: Auf Touch-Geräten (Handy/iPad) nur Hochformat.
      Quer gehalten zeigt die Sperr-Anzeige (CSS) und die Schicht
@@ -9668,6 +9808,13 @@
     var mess = clamp((92 - tram.interior) / 50, 0, 1);
     var shine = clamp((tram.clean - 78) / 22, 0, 1) *
                 (0.35 + 0.65 * clamp((tram.tech - 62) / 38, 0, 1));
+    /* Lag-Fix: Stehende Wagen überspringen – ihre Werte ändern sich
+       nicht, trotzdem liefen vorher 5 Stil-Schreibzugriffe + eine
+       DOM-Abfrage pro Wagen und Tick (4×/s × alle Wagen). Nur der
+       Wagen an einer Station / in Kontrolle ändert sich laufend. */
+    var condKey = dirt.toFixed(2) + "|" + damage.toFixed(2) + "|" + mess.toFixed(2) + "|" + shine.toFixed(2);
+    if(tram._condKey === condKey) return;
+    tram._condKey = condKey;
     el.style.setProperty("--dirt", dirt.toFixed(3));
     el.style.setProperty("--damage", damage.toFixed(3));
     el.style.setProperty("--mess", mess.toFixed(3));
@@ -9877,7 +10024,8 @@
         if(nearest) nearest.classList.add("now");
       }
     }
-    $("hudDone").innerHTML = S.dispatched + " <small>/ " + S.spawnTimes.length + "</small>";
+    var hudDoneHtml = S.dispatched + " <small>/ " + S.spawnTimes.length + "</small>";
+    if($("hudDone").innerHTML !== hudDoneHtml) $("hudDone").innerHTML = hudDoneHtml;
     $("shiftFill").style.width = clamp(S.time/480*100,0,100) + "%";
     $("btnPause").textContent = S.paused ? "▶" : "⏸";
     $("btnPause").setAttribute("aria-label", S.paused ? "Weiter spielen" : "Pause");
@@ -9889,7 +10037,8 @@
     $("btnPause").setAttribute("aria-pressed", S.paused ? "true" : "false");
     $("btnSpeed1").setAttribute("aria-pressed", S.speed===1 ? "true" : "false");
     $("btnSpeed2").setAttribute("aria-pressed", S.speed===2 ? "true" : "false");
-    $("hudCombo").innerHTML = S.combo>=2 ? "×" + S.combo + " <small>Serie</small>" : (S.combo===1 ? "×1" : "–");
+    var hudComboHtml = S.combo>=2 ? "×" + S.combo + " <small>Serie</small>" : (S.combo===1 ? "×1" : "–");
+    if($("hudCombo").innerHTML !== hudComboHtml) $("hudCombo").innerHTML = hudComboHtml;
     $("hudComboWrap").classList.toggle("hot", S.combo>=3);
 
     /* Trams in scene: feste Gleisplätze, klare Reihenfolge (hinten vor vorne) */
@@ -9944,9 +10093,14 @@
         el.querySelector(".qbadge").textContent = "#" + (S.stations[tram.station].queue.indexOf(tram.id)+1);
       }
       var pill = el.querySelector(".pill");
-      pill.textContent = statusText(tram, true);
-      el.setAttribute("aria-label", "Linie "+tram.line+", Wagen "+tram.fleet+" auswählen. Abfahrt "+
-        clockStr(tram.deadline)+", "+statusText(tram)+". "+conditionText(tram));
+      /* Lag-Fix: Schild/Label nur bei Änderung schreiben (vorher bei
+         jedem Tick für jeden Wagen: Text- + Attribut-Schreibzugriff
+         = ständige Stil-/Layout-Neuberechnung, spürbar als Ruckeln). */
+      var pillTxt = statusText(tram, true);
+      if(pill.textContent !== pillTxt) pill.textContent = pillTxt;
+      var tramAria = "Linie "+tram.line+", Wagen "+tram.fleet+" auswählen. Abfahrt "+
+        clockStr(tram.deadline)+", "+statusText(tram)+". "+conditionText(tram);
+      if(el.getAttribute("aria-label") !== tramAria) el.setAttribute("aria-label", tramAria);
       var minsLeft = tram.deadline - S.time;
       var urg = tram.state==="leaving" ? 0 : urgencyLevel(minsLeft, isReady(tram)&&tram.state==="parked");
       el.classList.toggle("urg-2", urg===2);
@@ -9970,13 +10124,15 @@
         chip.classList.toggle("urg-3", urg===3);
         chip.setAttribute("aria-label", "Linie "+tram.line+", Wagen "+tram.fleet+" auswählen. Abfahrt "+
           clockStr(tram.deadline)+", "+statusText(tram)+". "+conditionText(tram));
-        chip.querySelector("small").textContent =
+        var chipSmall = chip.querySelector("small");
+        var chipTxt =
           tram.state==="leaving" ? (tram.outcome==="missed" ? "verpasst" : "bereitgestellt ✓") :
           tram.state==="busy" ? STATIONS[tram.station].name :
           tram.state==="inspecting" ? "Endkontrolle" :
           tram.state==="queued" ? "wartet" :
           isReady(tram) ? (tram.inspected ? "bereit +Bonus" : "bereit ✓") :
           minsLeft<35 ? "noch " + Math.max(0,Math.round(minsLeft)) + " Min" : clockStr(tram.deadline);
+        if(chipSmall.textContent !== chipTxt) chipSmall.textContent = chipTxt;
       }
     });
 
@@ -10025,7 +10181,13 @@
       armedDot.textContent = "⚡" + acN;
     }
     renderHelpers();
-    renderProgress();
+    /* Lag-Fix: Fortschritt/Level/Welten (Missionen-Tab) höchstens
+       1×/s neu zeichnen statt 4×/s im Tick – die Werte ändern sich
+       nur bei Ausfahrten/Schichtende, der Rest ist reine Rechen-
+       und Schreibarbeit auf unsichtbaren Elementen. Käufe rufen
+       renderProgress() weiterhin direkt und sofort auf. */
+    var rpNow = Date.now();
+    if(rpNow - (renderAll._rpAt || 0) >= 900){ renderAll._rpAt = rpNow; renderProgress(); }
     $("stWasher").textContent = WASHERS[SHOP.washer].name.replace("-Hochdruckreiniger","") + (SHOP.washer>0 ? " (×" + WASHERS[SHOP.washer].mult + " Tempo)" : "");
     renderEffects();
     renderDepotVisual();
@@ -10041,7 +10203,7 @@
     var scene = $("scene"); if(!scene || !S) return;
     var upLevels = upTotalLevels();
     var stage = Math.min(1 + Math.floor(upLevels / 30) + (SHOP.washer>0?1:0) + (SHOP.pass?1:0), 6);
-    scene.className = "scene theme-" + S.theme + " world-" + curWorld().id + " stage-" + stage + " washer-" + SHOP.washer +
+    var newSceneClass = "scene theme-" + S.theme + " world-" + curWorld().id + " stage-" + stage + " washer-" + SHOP.washer +
       ((upLevel("washPro") > 0 || SHOP.washer >= 2) ? " up-wash" : "") +
       (upLevel("washPro") >= 15 ? " upg-wash" : "") +
       (upLevel("parts") > 0 ? " up-parts" : "") + (upLevel("parts") >= 15 ? " upg-parts" : "") +
@@ -10049,12 +10211,20 @@
       (SHOP.pass ? " has-pass" : "") +
       ((S.paused || !S.running || S.over) ? " frozen" : "") +
       ((S.eventFx && S.time < S.eventFx.until) ? " fx-" + S.eventFx.kind : "");
+    /* Lag-Fix: className nur schreiben, wenn sie sich ändert –
+       gleicher Wert löste trotzdem Stil-Neuberechnung aus. */
+    if(scene.className !== newSceneClass) scene.className = newSceneClass;
     var labels = ["Standard-Ausrüstung","Erste Verbesserung aktiv","Halle wird heller","Profi-Depot","Top-ausgestattetes Depot","Depot-Legenden-Ausstattung"];
     $("depotStage").textContent = "Depot-Stufe " + stage + " · " + labels[stage-1] +
       (SHOP.washer>0 ? " · " + WASHERS[SHOP.washer].name : "");
     renderExpansion(stage);
   }
   function renderExpansion(stage){
+    /* Lag-Fix: Nur neu zeichnen, wenn Stufe/Käufe sich geändert haben
+       (vorher: DOM-Abfrage + Schreibzugriffe bei jedem Tick). */
+    var expSig = stage + "|" + upTotalLevels() + "|" + SHOP.washer + "|" + (SHOP.pass ? 1 : 0);
+    if(expSig === renderExpansion._sig) return;
+    renderExpansion._sig = expSig;
     document.querySelectorAll(".exp-node").forEach(function(node){
       var st = parseInt(node.getAttribute("data-stage"), 10);
       node.classList.toggle("done", st < stage);
@@ -10091,6 +10261,14 @@
     if(S.time < S.workshopSlowUntil) chips.push({ cls:"", text:"☾ Werkstatt langsam · noch " + Math.ceil(S.workshopSlowUntil - S.time) + " Min" });
     if(SHOP.washer > 0) chips.push({ cls:"", text:WASHERS[SHOP.washer].name + " ausgerüstet" });
     if(SHOP.pass) chips.push({ cls:"", text:"Depot-Pass aktiv" });
+    /* Lag-Fix: Chips nur neu aufbauen, wenn sich ihr Text wirklich
+       geändert hat. Vorher baute jeder Tick (4×/s) die ganze Leiste
+       neu auf und startete die Einblend-Animation jedes Chips neu –
+       Dauer-Flackern + Layout-Arbeit, auch wenn nichts passierte. */
+    var fxSig = chips.map(function(c){ return c.cls + ":" + c.text; }).join("|");
+    bar.hidden = chips.length === 0;
+    if(fxSig === renderEffects._sig) return;
+    renderEffects._sig = fxSig;
     bar.innerHTML = "";
     chips.forEach(function(c){
       var d = document.createElement("span");
@@ -10098,7 +10276,6 @@
       d.textContent = c.text;
       bar.appendChild(d);
     });
-    bar.hidden = chips.length === 0;
   }
 
   function renderPanel(){
@@ -10296,7 +10473,10 @@
         switchTo ? "Wechseln" :
         done ? "✓ Fertig" :
         willQueue ? "Einreihen" : "Start";
-      btns[key].innerHTML = btnLabel +
+      /* Lag-Fix: Button-Inhalt nur bei Änderung neu setzen – innerHTML
+         bei jedem Tick zerstörte den Button 4×/s neu (Taps wirkten
+         dadurch verzögert/verschluckt, v. a. auf dem iPad). */
+      var btnHtml = btnLabel +
         "<small>"+(block ? block :
           willQueue ? fmtEUR(stationCost(key))+
             (st.current!=null ? " · Warteschlange Platz "+(st.queue.length+1)
@@ -10304,6 +10484,7 @@
             (switchTo ? " · statt "+STATIONS[tram.station].short+"-Schlange" : "") :
           fmtEUR(stationCost(key))+(has && !done ? " · ca. "+eta+" Min" : "")+" · frei"+
           (switchTo ? " · statt "+STATIONS[tram.station].short+"-Schlange" : ""))+"</small>";
+      if(btns[key].innerHTML !== btnHtml) btns[key].innerHTML = btnHtml;
       btns[key].disabled = false;
       btns[key].classList.toggle("is-blocked", !!block);
       if(block){ btns[key].setAttribute("aria-disabled","true"); btns[key].title = STATIONS[key].name+": "+block; }
@@ -10333,8 +10514,9 @@
     $("actPark").disabled = false;
     $("actPark").classList.toggle("is-blocked", parkBlocked);
     if(parkBlocked) $("actPark").setAttribute("aria-disabled","true"); else $("actPark").removeAttribute("aria-disabled");
-    $("actPark").innerHTML = has && tram.state==="queued" ? "Raus<small>aus der Schlange</small>" :
+    var parkHtml = has && tram.state==="queued" ? "Raus<small>aus der Schlange</small>" :
       has && tram.state==="parked" ? "Warten<small>steht schon abgestellt</small>" : "Warten<small>Abstellgleis</small>";
+    if($("actPark").innerHTML !== parkHtml) $("actPark").innerHTML = parkHtml;
     /* Abbrechen ersetzt den Abstellgleis-Platz: immer nur 6 Aktionen,
        damit das Sheet auf dem Handy ohne Scrollen komplett passt. */
     $("actCancel").hidden = !(has && (tram.state==="busy" || tram.state==="inspecting"));
@@ -10356,13 +10538,14 @@
     insp.classList.toggle("is-blocked", !!inspBlock && !(has && tram.inspected));
     if(inspBlock) insp.setAttribute("aria-disabled","true"); else insp.removeAttribute("aria-disabled");
     insp.classList.toggle("done-inspect", has && tram.inspected);
-    insp.innerHTML = (has && tram.inspected)
+    var inspHtml = (has && tram.inspected)
       ? "Endkontrolle ✓<small>Bonus gesichert</small>"
       : (has && tram.state==="inspecting")
       ? "Endkontrolle … "+Math.min(100, Math.round(tram.inspectProgress))+" %<small>läuft</small>"
       : "Endkontrolle<small>"+(inspBlock ? inspBlock :
           "Bonus +"+fmtEUR(INSPECT_BONUS)+" · "+fmtEUR(INSPECT_COST)+" · frei"+
           (tram.state==="queued" ? " · direkt aus der Schlange" : ""))+"</small>";
+    if(insp.innerHTML !== inspHtml) insp.innerHTML = inspHtml;
     insp.classList.toggle("recommended", SETTINGS.hints && has && !inspBlock && (tram.deadline - S.time) > 40);
     var disp = $("actDispatch");
     var dispBlock = !has ? "Wagen antippen" :
@@ -10375,10 +10558,11 @@
     disp.disabled = false;
     disp.classList.toggle("is-blocked", !!dispBlock);
     if(dispBlock) disp.setAttribute("aria-disabled","true"); else disp.removeAttribute("aria-disabled");
-    disp.innerHTML = "Ausfahrt geben<small>"+
+    var dispHtml = "Ausfahrt geben<small>"+
       (dispBlock ? dispBlock :
         "+"+fmtEUR(tram.reward)+(tram.inspected ? " + Endkontroll-Bonus" : "")+
         (tram.state==="queued" ? " · direkt aus der Schlange" : ""))+"</small>";
+    if(disp.innerHTML !== dispHtml) disp.innerHTML = dispHtml;
     disp.classList.toggle("recommended", SETTINGS.hints && has && !dispBlock);
   }
 
