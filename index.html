@@ -4581,6 +4581,27 @@
      aus dem Blatt zu ragen und abgeschnitten zu werden. */
   .menu-grid .btn{ min-width:0; white-space:normal; }
 </style>
+
+<style>
+/* ================================================================
+   VARIANTE B – „Groesser, sicherer Zuschnitt" (aktiv seit 21.12.2026,
+   von Constantin gewaehlt)
+   Aktiv NUR im Hochformat bei Seitenverhaeltnis >= 0,62 (iPad/Fold).
+   iPhone (19,5:9 = 0,46) bleibt unveraendert bei Contain (Variante A).
+   Prinzip: Video unten verankert, Breite voll gefuellt; der noetige
+   Beschnitt passiert ausschliesslich OBEN (Decke/Himmel) und ist auf
+   max. 25 % der Bildhoehe gedeckelt (Breite = min(100vw, 75vh)).
+   Keine Verzerrung: Elementbox behaelt exakt 9:16.
+   ================================================================ */
+@media (orientation: portrait) and (min-aspect-ratio: 62/100){
+  .intro-video, .intro-poster{
+    inset:auto; top:auto; right:auto;
+    left:50%; bottom:0; transform:translateX(-50%);
+    width:min(100vw, 75vh); height:auto; aspect-ratio:9/16;
+    object-fit:cover; object-position:50% 100%;
+  }
+}
+</style>
 </head>
 <body class="intro-lock menu-open">
 <script>
