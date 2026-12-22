@@ -6335,11 +6335,11 @@
   var DIFFS = {
     easy:  { money:1000, deadlineBonus:45, rewardMul:0.9,  clockMul:1,    spawnMul:1,    wear:0 },
     normal:{ money:700, deadlineBonus:0,  rewardMul:1.0,  clockMul:1,    spawnMul:1,    wear:0 },
-    /* Rush Hour muss sich auch so anfühlen: Uhr läuft 35 % schneller,
+    /* Rush Hour muss sich auch so anfühlen: Uhr läuft 32 % schneller,
        Wagen kommen dichter (4 stehen gleich zu Beginn im Depot),
        Abfahrten sind deutlich knapper, Wagen sind dreckiger/kaputter –
        dafür gibt es 40 % mehr Belohnung. */
-    rush:  { money:550, deadlineBonus:-70, rewardMul:1.4, clockMul:1.35, spawnMul:0.68, wear:12 }
+    rush:  { money:700, deadlineBonus:-70, rewardMul:1.4, clockMul:1.32, spawnMul:0.74, wear:7, themeDamp:0.7 }
   };
   var LINES = [
     {line:"2", dest:"Hauptbahnhof"}, {line:"4", dest:"Altstadt"}, {line:"5", dest:"Nordstadt"},
@@ -8635,7 +8635,11 @@
     if(key==="workshop" && S.time < S.workshopSlowUntil) r *= 0.55;
     if(S.time < S.powerSlowUntil) r *= 0.7; /* Sparmodus nach Stromausfall */
     if(key==="interior" && S.upgrades.team) r *= 1.6;
-    r *= THEMES[S.theme].rateMul;
+    var thRate = THEMES[S.theme].rateMul;
+    /* Rush Hour: auch ein negativer Themen-Tempo-Malus (Schnee 0,9) wird
+       mit demselben Dämpfungsfaktor abgemildert (→ 0,93). */
+    if(difficulty === "rush" && thRate < 1) thRate = 1 + (thRate - 1) * (DIFFS[difficulty].themeDamp || 1);
+    r *= thRate;
     r *= curWorld().rateMul; /* Welt-Tempo: Winter langsamer, Neon schneller */
     if(helperUnlocked(key)) r *= 1.25;
     if(CAREER.night <= 1) r *= 1.15; /* erste Nacht: etwas schneller, damit es Spaß macht */
@@ -8670,15 +8674,20 @@
     if(difficulty === "rush"){
       /* Rush Hour: knappe Abfahrten statt 3–4 Stunden Luft.
          Themen-Bonus zählt nur halb, sonst wäre z. B. die Regennacht
-         wieder entspannt. Mindestens 90 Spielmin. bleiben fair. */
-      deadline = S.time + rand(138,192) + th.deadline*0.4 + world.deadline*0.4 + (night>=4 ? -15 : 0);
-      deadline = Math.min(480, Math.max(deadline + (S.deadlineBonusAll || 0), S.time + 90));
+         wieder entspannt. Mindestens 104 Spielmin. bleiben fair. */
+      deadline = S.time + rand(152,205) + th.deadline*0.5 + world.deadline*0.4 + (night>=4 ? -15 : 0);
+      deadline = Math.min(480, Math.max(deadline + (S.deadlineBonusAll || 0), S.time + 104));
     }else{
       deadline = S.time + rand(205,275) + DIFFS[difficulty].deadlineBonus + th.deadline + world.deadline + nightDeadline;
       /* Mindestens 110 Spielmin. Puffer ab Ankunft, nie nach 06:00. */
       deadline = Math.min(480, Math.max(deadline + (S.deadlineBonusAll || 0), S.time + 110));
     }
     var wear = (night<=1 ? -12 : Math.min(18,(night-2)*4)) + (th.wear || 0) + (DIFFS[difficulty].wear || 0);
+    /* Rush Hour: negative Themen-Malus (z. B. Schnee/Fußball) nur zu 70 %
+       werten – sonst kippt eine harte Themen-Nacht in Rush unweigerlich
+       in die Geld-/Deadline-Spirale. Positive Themen-Boni bleiben voll. */
+    var thDamp = DIFFS[difficulty].themeDamp || 1;
+    function thD(v){ return v < 0 ? Math.round(v * thDamp) : v; }
     var skin = skinById(SHOP.activeSkin);
     var fleet = 700 + randInt(3, 96), fleetTries = 0;
     while(S.trams.some(function(t){ return t.fleet === fleet; }) && fleetTries++ < 40){
@@ -8691,9 +8700,9 @@
       color: special ? "#f5b301" : pick(skin.colors), skinId: skin.id, type: skin.type,
       special: special, specialName: special ? world.special : null,
       inspected:false, inspectProgress:0,
-      clean: Math.round(clamp(rand(22,68) - wear + th.clean + world.clean, 5, 96)),
-      tech: Math.round(clamp(rand(42,86) - wear*0.7 + th.tech + world.tech, 8, 97)),
-      interior: Math.round(clamp(rand(28,74) - wear + th.interior + world.interior, 5, 96)),
+      clean: Math.round(clamp(rand(22,68) - wear + thD(th.clean) + world.clean, 5, 96)),
+      tech: Math.round(clamp(rand(42,86) - wear*0.7 + thD(th.tech) + world.tech, 8, 97)),
+      interior: Math.round(clamp(rand(28,74) - wear + thD(th.interior) + world.interior, 5, 96)),
       deadline: deadline,
       reward: Math.round(rand(300,420) * DIFFS[difficulty].rewardMul * th.rewardMul * world.rewardMul * (special ? 1.5 : 1) * (1 + Math.min(0.3,(night-1)*0.03)) / 10) * 10,
       state:"parked", station:null, leaving:false, entering:true, lastX:null, lastY:null
@@ -9795,7 +9804,7 @@
     if(!S || !S.running || S.paused || S.modal || S.over || tut.active || shopOpen || adOpen || !$("settingsOverlay").hidden) return;
     repairStations();
     var baseDt = S.speed * CLOCK_SCALE; /* Spielmin. pro Tick (250 ms): 1x ruhig, 2x optional schneller */
-    /* Rush Hour: Die Uhr (und damit jede Abfahrt) läuft 35 % schneller,
+    /* Rush Hour: Die Uhr (und damit jede Abfahrt) läuft 32 % schneller,
        die Stationsarbeit nur wenig – der Druck steigt spürbar, ohne
        dass die Wagen in Echtzeit langsamer fertig würden. */
     var clockMul = DIFFS[difficulty].clockMul || 1;
@@ -11925,7 +11934,7 @@
     var texts = {
       easy: "€ 1.000 Budget · mehr Zeit · −10 % Belohnung",
       normal: "€ 700 Budget · ausgewogen",
-      rush: "€ 550 Budget · knappe Zeiten · +40 % Belohnung"
+      rush: "€ 700 Budget · knappe Zeiten · +40 % Belohnung"
     };
     var txt = texts[difficulty] || texts.normal;
     if(el.textContent !== txt) el.textContent = txt;
@@ -12521,7 +12530,7 @@
     ["Aktiv ✓", "Active ✓"],
     ["Game Center & iCloud", "Game Center & iCloud"],
     ["€ 700 Budget · ausgewogen", "€700 budget · balanced"],
-    ["€ 550 Budget · knappe Zeiten · +40 % Belohnung", "€550 budget · tight times · +40% reward"],
+    ["€ 700 Budget · knappe Zeiten · +40 % Belohnung", "€700 budget · tight times · +40% reward"],
     ["Speichern hier nicht möglich – Fortschritt nur für diese Sitzung.", "Saving not possible here – progress for this session only."],
     ["Sauberere Wagen, mehr Zeit.", "Cleaner trams, more time."],
     ["Dreckige Wagen, +10 % Belohnung.", "Dirty trams, +10% reward."],
