@@ -199,7 +199,7 @@ workflows:
           IPA=$(find "$CM_BUILD_DIR" -name "*.ipa" -type f | head -1)
           echo "Publishing $IPA to TestFlight"
           test -n "$IPA"
-          app-store-connect publish --path "$IPA"
+          app-store-connect publish --path "$IPA" --apple-id 6850572059
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
