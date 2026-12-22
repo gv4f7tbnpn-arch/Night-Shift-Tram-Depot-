@@ -159,33 +159,23 @@ workflows:
       - name: Create export options plist
         script: |
           # build-ipa erwartet $HOME/export_options.plist; die Datei wurde im
-          # Build 6b2b03eb nicht automatisch erzeugt ("Path
-          # /Users/builder/export_options.plist does not exist") — deshalb hier
-          # selbst schreiben (manuelle Signierung mit dem Portal-Profil).
-          cat > "$HOME/export_options.plist" << 'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>teamID</key>
-            <string>AJ6A8Q299B</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>stripSwiftSymbols</key>
-            <true/>
-            <key>manageAppVersionAndBuildNumber</key>
-            <false/>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>at.constantin.nightshifttramdepot</key>
-              <string>Night Shift Tram Depot App Store</string>
-            </dict>
-          </dict>
-          </plist>
-          EOF
-          plutil -lint "$HOME/export_options.plist"
+          # Build 6b2b03eb nicht automatisch erzeugt. Die erste Version per
+          # Heredoc (Build 6b2b061c) lehnte der CLI-Parser als "not a valid
+          # property list" ab — deshalb die Datei jetzt mit PlistBuddy
+          # erzeugen (garantiert gueltiges Format) und danach mit demselben
+          # Parser pruefen, den auch xcode-project nutzt (plistlib).
+          PB=/usr/libexec/PlistBuddy
+          PLIST="$HOME/export_options.plist"
+          rm -f "$PLIST"
+          $PB -c "Add :method string app-store-connect" "$PLIST"
+          $PB -c "Add :teamID string AJ6A8Q299B" "$PLIST"
+          $PB -c "Add :signingStyle string manual" "$PLIST"
+          $PB -c "Add :stripSwiftSymbols bool true" "$PLIST"
+          $PB -c "Add :manageAppVersionAndBuildNumber bool false" "$PLIST"
+          $PB -c "Add :provisioningProfiles dict" "$PLIST"
+          $PB -c "Add :provisioningProfiles:at.constantin.nightshifttramdepot string Night Shift Tram Depot App Store" "$PLIST"
+          $PB -c "Print" "$PLIST"
+          python3 -c "import plistlib,os; d=plistlib.load(open(os.path.expanduser('~/export_options.plist'),'rb')); assert d['method']=='app-store-connect' and d['provisioningProfiles']['at.constantin.nightshifttramdepot']=='Night Shift Tram Depot App Store'; print('export_options.plist parser check OK')"
       - name: Build IPA
         script: |
           xcode-project build-ipa \
