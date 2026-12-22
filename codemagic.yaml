@@ -208,3 +208,31 @@ workflows:
     # 6b2b092b: "APP_STORE_CONNECT_PUBLISHER_PRIVATE_KEY is not valid PEM"),
     # obwohl derselbe Schluessel im Versions-Schritt per CLI funktioniert.
     # Deshalb laeuft der Upload als eigener Schritt ueber dieselbe CLI.
+  asc-diagnostic:
+    name: ASC API Diagnostic (kein Build, kein Upload)
+    max_build_duration: 10
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - appstore
+      vars:
+        BUNDLE_ID: "at.constantin.nightshifttramdepot"
+    scripts:
+      - name: Prepare App Store Connect API key
+        script: |
+          KEY_FILE="$HOME/asc_api_key.p8"
+          RAW=$(printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | sed 's/\\n//g' | tr -d ' \t\r\n')
+          BODY=$(printf '%s' "$RAW" | sed 's/-----BEGINPRIVATEKEY-----//; s/-----ENDPRIVATEKEY-----//')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
+          openssl pkey -in "$KEY_FILE" -noout -check && echo "ASC API key normalized and valid"
+          echo "APP_STORE_CONNECT_PRIVATE_KEY=@file:$KEY_FILE" >> $CM_ENV
+      - name: API check - latest build number (Fehler NICHT unterdrueckt)
+        script: |
+          echo "KEY_ID=$APP_STORE_CONNECT_KEY_IDENTIFIER"
+          echo "ISSUER=$APP_STORE_CONNECT_ISSUER_ID"
+          app-store-connect get-latest-app-store-build-number "$BUNDLE_ID"
+          echo "exit=$?"
+      - name: API check - apps list
+        script: |
+          app-store-connect apps list
+          echo "exit=$?"
