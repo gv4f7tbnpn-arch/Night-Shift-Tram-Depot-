@@ -156,11 +156,42 @@ workflows:
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUMBER/" App.xcodeproj/project.pbxproj
           sed -i '' "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.0.0/" App.xcodeproj/project.pbxproj
           grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" App.xcodeproj/project.pbxproj | sort -u
+      - name: Create export options plist
+        script: |
+          # build-ipa erwartet $HOME/export_options.plist; die Datei wurde im
+          # Build 6b2b03eb nicht automatisch erzeugt ("Path
+          # /Users/builder/export_options.plist does not exist") — deshalb hier
+          # selbst schreiben (manuelle Signierung mit dem Portal-Profil).
+          cat > "$HOME/export_options.plist" << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>AJ6A8Q299B</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>at.constantin.nightshifttramdepot</key>
+              <string>Night Shift Tram Depot App Store</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+          plutil -lint "$HOME/export_options.plist"
       - name: Build IPA
         script: |
           xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
-            --scheme "$XCODE_SCHEME"
+            --scheme "$XCODE_SCHEME" \
+            --export-options-plist "$HOME/export_options.plist"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
