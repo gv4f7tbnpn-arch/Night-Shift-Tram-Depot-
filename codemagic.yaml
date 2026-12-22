@@ -156,26 +156,22 @@ workflows:
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUMBER/" App.xcodeproj/project.pbxproj
           sed -i '' "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.0.0/" App.xcodeproj/project.pbxproj
           grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" App.xcodeproj/project.pbxproj | sort -u
-      - name: Create export options plist
+      - name: Generate export options (use-profiles)
         script: |
-          # build-ipa erwartet $HOME/export_options.plist; die Datei wurde im
-          # Build 6b2b03eb nicht automatisch erzeugt. Die erste Version per
-          # Heredoc (Build 6b2b061c) lehnte der CLI-Parser als "not a valid
-          # property list" ab — deshalb die Datei jetzt mit PlistBuddy
-          # erzeugen (garantiert gueltiges Format) und danach mit demselben
-          # Parser pruefen, den auch xcode-project nutzt (plistlib).
-          PB=/usr/libexec/PlistBuddy
-          PLIST="$HOME/export_options.plist"
-          rm -f "$PLIST"
-          $PB -c "Add :method string app-store-connect" "$PLIST"
-          $PB -c "Add :teamID string AJ6A8Q299B" "$PLIST"
-          $PB -c "Add :signingStyle string manual" "$PLIST"
-          $PB -c "Add :stripSwiftSymbols bool true" "$PLIST"
-          $PB -c "Add :manageAppVersionAndBuildNumber bool false" "$PLIST"
-          $PB -c "Add :provisioningProfiles dict" "$PLIST"
-          $PB -c "Add :provisioningProfiles:at.constantin.nightshifttramdepot string Night Shift Tram Depot App Store" "$PLIST"
-          $PB -c "Print" "$PLIST"
-          python3 -c "import plistlib,os; d=plistlib.load(open(os.path.expanduser('~/export_options.plist'),'rb')); assert d['method']=='app-store-connect' and d['provisioningProfiles']['at.constantin.nightshifttramdepot']=='Night Shift Tram Depot App Store'; print('export_options.plist parser check OK')"
+          # Wurzel der Builds 6b2b061c/6b2b0796: Eine von Hand geschriebene
+          # export_options.plist lehnte xcode-project als "not a valid
+          # property list" ab, obwohl plistlib sie lesen konnte — das
+          # CLI-Modell kennt als method nur die klassischen Werte
+          # (ad-hoc | app-store | development | enterprise, siehe
+          # use-profiles-Doku), nicht "app-store-connect". Loesung: Die Datei
+          # vom Werkzeug selbst erzeugen lassen — use-profiles generiert
+          # $HOME/export_options.plist im eigenen Format und wendet die
+          # installierten Profile aufs Projekt an.
+          xcode-project use-profiles \
+            --project "$XCODE_PROJECT" \
+            --archive-method app-store \
+            --export-options-plist "$HOME/export_options.plist"
+          cat "$HOME/export_options.plist"
       - name: Build IPA
         script: |
           xcode-project build-ipa \
