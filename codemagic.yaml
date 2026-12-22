@@ -34,12 +34,28 @@ workflows:
       - name: Sync Capacitor
         script: |
           npx cap sync ios
+      - name: Set AdMob App ID in Info.plist (echte AdMob-App-ID seit 21.12.2026)
+        script: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :GADApplicationIdentifier" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GADApplicationIdentifier string ca-app-pub-2369611369402260~7201709189" "$PLIST"
+      - name: Verify WKWebView autoplay with sound (Intro-Ton ab Sekunde 0)
+        script: |
+          # Capacitor 9.2.0 setzt in CAPBridgeViewController.webViewConfiguration
+          # bereits mediaTypesRequiringUserActionForPlayback = [] und
+          # allowsInlineMediaPlayback = true -> Intro spielt nativ MIT Ton.
+          # Dieser Check laesst den Build fehlschlagen, falls ein Capacitor-
+          # Update das je aendert (verifiziert am 22.12.2026 im Paket-Quelltext).
+          grep -q "mediaTypesRequiringUserActionForPlayback = \[\]" \
+            node_modules/@capacitor/ios/Sources/Capacitor/CAPBridgeViewController.swift
+          grep -q "allowsInlineMediaPlayback = true" \
+            node_modules/@capacitor/ios/Sources/Capacitor/CAPBridgeViewController.swift
       - name: Set app icon and splash
         script: |
-          cp app-icon-1024.png \
+          cp store-assets/app-icon-1024.png \
             ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           for f in ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png; do
-            cp splash-2732.png "$f"
+            cp store-assets/splash-2732.png "$f"
           done
       - name: Build simulator app (unsigned)
         script: |
@@ -66,6 +82,9 @@ workflows:
     environment:
       groups:
         - appstore
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: at.constantin.nightshifttramdepot
       vars:
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -81,28 +100,56 @@ workflows:
           if [ ! -d "ios" ]; then
             npx cap add ios
           fi
+      - name: Set testMode=false for release (echte AdMob-IDs sind schon eingetragen)
+        script: |
+          sed -i '' 's/testMode: true,/testMode: false,/' www/index.html index.html
+          grep -n "testMode:" www/index.html | head -2
       - name: Sync Capacitor
         script: |
           npx cap sync ios
+      - name: Set AdMob App ID in Info.plist (echte AdMob-App-ID seit 21.12.2026)
+        script: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :GADApplicationIdentifier" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GADApplicationIdentifier string ca-app-pub-2369611369402260~7201709189" "$PLIST"
+      - name: Set ATT usage description in Info.plist (NSUserTrackingUsageDescription)
+        script: |
+          # Wird von keinem Plugin automatisch gesetzt; ohne diesen Text
+          # erscheint die ATT-Abfrage im Spiel nicht korrekt.
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :NSUserTrackingUsageDescription" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSUserTrackingUsageDescription string Your data will be used to deliver personalized ads to you and to measure ad performance. You can decline and still play all game features." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :NSUserTrackingUsageDescription" "$PLIST"
+      - name: Verify WKWebView autoplay with sound (Intro-Ton ab Sekunde 0)
+        script: |
+          # Capacitor 9.2.0 setzt in CAPBridgeViewController.webViewConfiguration
+          # bereits mediaTypesRequiringUserActionForPlayback = [] und
+          # allowsInlineMediaPlayback = true -> Intro spielt nativ MIT Ton.
+          # Dieser Check laesst den Build fehlschlagen, falls ein Capacitor-
+          # Update das je aendert (verifiziert am 22.12.2026 im Paket-Quelltext).
+          grep -q "mediaTypesRequiringUserActionForPlayback = \[\]" \
+            node_modules/@capacitor/ios/Sources/Capacitor/CAPBridgeViewController.swift
+          grep -q "allowsInlineMediaPlayback = true" \
+            node_modules/@capacitor/ios/Sources/Capacitor/CAPBridgeViewController.swift
       - name: Set app icon and splash
         script: |
-          cp app-icon-1024.png \
+          cp store-assets/app-icon-1024.png \
             ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           for f in ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png; do
-            cp splash-2732.png "$f"
+            cp store-assets/splash-2732.png "$f"
           done
-      - name: Set up code signing
-        script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --create
-          keychain initialize
-          keychain add-certificates
-          xcode-project use-profiles
-      - name: Increment build number
+      # Code signing laeuft automatisch ueber den ios_signing-Block oben
+      # (Developer-Portal-Integration "Codemagic Portal" + Distribution-
+      # Zertifikat in Codemagic). Der fruehere manuelle fetch-signing-files-
+      # Schritt scheiterte am 22.12.2026, weil der CERTIFICATE_PRIVATE_KEY
+      # in der Gruppe "appstore" nie gesetzt war (Build 6b2af5fa, Fehler
+      # "requires a provisioning profile").
+      - name: Set version 1.0.0 and increment build number
         script: |
           cd ios/App
-          agvtool new-version -all $(($(app-store-connect get-latest-app-store-build-number "$BUNDLE_ID" 2>/dev/null || echo 0) + 1))
+          BUILD_NUMBER=$(($(app-store-connect get-latest-app-store-build-number "$BUNDLE_ID" 2>/dev/null || echo 0) + 1))
+          agvtool new-version -all "$BUILD_NUMBER"
+          agvtool new-marketing-version -all 1.0.0
       - name: Build IPA
         script: |
           xcode-project build-ipa \
