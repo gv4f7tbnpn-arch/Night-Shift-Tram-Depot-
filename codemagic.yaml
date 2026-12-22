@@ -178,12 +178,17 @@ workflows:
             --project "$XCODE_PROJECT" \
             --scheme "$XCODE_SCHEME" \
             --export-options-plist "$HOME/export_options.plist"
+      - name: Publish to TestFlight
+        script: |
+          IPA=$(find "$CM_BUILD_DIR" -name "*.ipa" -type f | head -1)
+          echo "Publishing $IPA to TestFlight"
+          test -n "$IPA"
+          app-store-connect publish "$IPA"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        submit_to_testflight: true
+    # KEIN publishing:-Block: Codemagics Publishing-Schritt verlangte den
+    # ASC-Schluessel strikt als PEM und lehnte den Gruppen-Wert ab (Build
+    # 6b2b092b: "APP_STORE_CONNECT_PUBLISHER_PRIVATE_KEY is not valid PEM"),
+    # obwohl derselbe Schluessel im Versions-Schritt per CLI funktioniert.
+    # Deshalb laeuft der Upload als eigener Schritt ueber dieselbe CLI.
