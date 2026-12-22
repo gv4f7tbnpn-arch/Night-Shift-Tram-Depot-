@@ -144,6 +144,22 @@ workflows:
       # Schritt scheiterte am 22.12.2026, weil der CERTIFICATE_PRIVATE_KEY
       # in der Gruppe "appstore" nie gesetzt war (Build 6b2af5fa, Fehler
       # "requires a provisioning profile").
+      - name: Prepare App Store Connect API key
+        script: |
+          # Der Gruppen-Wert von APP_STORE_CONNECT_PRIVATE_KEY ist kein
+          # gueltiges PEM (Build 6b2b0bc8: "Provided value is not a valid PEM
+          # encoded private key"). Der Versions-Schritt hatte das bisher per
+          # "2>/dev/null || echo 0" verschluckt — der ASC-Abruf lief also nie.
+          # Hier den Wert normalisieren (Escapes aufloesen, Whitespace
+          # entfernen, PEM-Rahmen ergaenzen, Base64 auf 64 Zeichen falten),
+          # mit openssl validieren und als @file-Referenz fuer alle
+          # Folge-Schritte in $CM_ENV schreiben.
+          KEY_FILE="$HOME/asc_api_key.p8"
+          RAW=$(printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | sed 's/\\n//g' | tr -d ' \t\r\n')
+          BODY=$(printf '%s' "$RAW" | sed 's/-----BEGINPRIVATEKEY-----//; s/-----ENDPRIVATEKEY-----//')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
+          openssl pkey -in "$KEY_FILE" -noout -check && echo "ASC API key normalized and valid"
+          echo "APP_STORE_CONNECT_PRIVATE_KEY=@file:$KEY_FILE" >> $CM_ENV
       - name: Set version 1.0.0 and increment build number
         script: |
           # agvtool ist am 23.12.2026 unter "xcode: latest" am Argument-Parsing
