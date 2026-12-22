@@ -52,10 +52,10 @@ workflows:
             node_modules/@capacitor/ios/Sources/Capacitor/CAPBridgeViewController.swift
       - name: Set app icon and splash
         script: |
-          cp store-assets/app-icon-1024.png \
+          cp app-icon-1024.png \
             ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           for f in ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png; do
-            cp store-assets/splash-2732.png "$f"
+            cp splash-2732.png "$f"
           done
       - name: Build simulator app (unsigned)
         script: |
@@ -133,10 +133,10 @@ workflows:
             node_modules/@capacitor/ios/Sources/Capacitor/CAPBridgeViewController.swift
       - name: Set app icon and splash
         script: |
-          cp store-assets/app-icon-1024.png \
+          cp app-icon-1024.png \
             ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           for f in ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png; do
-            cp store-assets/splash-2732.png "$f"
+            cp splash-2732.png "$f"
           done
       # Code signing laeuft automatisch ueber den ios_signing-Block oben
       # (Developer-Portal-Integration "Codemagic Portal" + Distribution-
