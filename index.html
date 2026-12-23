@@ -2586,7 +2586,12 @@
   body.tut-sheet-step .tut-card{
     top:calc(68px + max(env(safe-area-inset-top, 0px), 0px)); bottom:auto;
   }
-  body.tut-open[data-tab="depot"]:not(.tut-sheet-step) .wrap{
+  /* v25 (Kontrollrunden-Fund): Die Scroll-Reserve unter der
+     Tutorial-Karte gilt jetzt in ALLEN Tabs, nicht nur im Depot –
+     im Fundbüro (Schritt 7) liess sich der Demo-Eintrag sonst nicht
+     weit genug hochscrollen und sein „Per Post"-Button blieb unter
+     der Karte verdeckt. */
+  body.tut-open:not(.tut-sheet-step) .wrap{
     padding-bottom:calc(var(--tabbar-reserve) + var(--tut-h, 0px) + 14px);
   }
   body.tut-open.sheet-open[data-tab="depot"]:not(.tut-sheet-step) .wrap{
@@ -4979,6 +4984,60 @@
   @media (max-height:520px){
     .diff-emblem{ width:80px; height:80px; margin-top:6px; }
   }
+
+  /* ============================================================
+     v25-Fixrunde (Constantins Funde beim v24-Test + Kontrollrunde,
+     23.12.2026): nur Layout-Korrekturen, keine Verhaltensänderung.
+     ============================================================ */
+  /* Fix 2 (Ruf-Leiste): Der Bonus-Text („+1 % auf jede Ausfahrt")
+     wurde rechts gekappt. Jetzt ist der Balken das Druckventil
+     (darf fast auf null schrumpfen) und das Label darf im Notfall
+     kürzen – der Bonus-Text behält immer seinen vollen Platz. */
+  .repbar .rep-track{ min-width:10px; }
+  .repbar .rep-label{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width:640px){
+    .repbar{ gap:6px; padding:4px 9px 4px 8px; }
+    /* Fix 1 (HUD): Die obere Zeile lief rechts über den Rand, der
+       Foto-Button war halb abgeschnitten. Engere Abstände/Paddings,
+       damit Uhr, Budget-Pille und alle fünf Buttons auch mit
+       grossen Zahlen (Depotgeld/Budget) ganz aufs Handy passen.
+       Alle Buttons bleiben mindestens 40 px breit und 42 px hoch. */
+    .hud{ gap:4px; padding:6px 6px; }
+    .hud .label{ letter-spacing:.04em; }
+    .hud-controls{ gap:4px; }
+    .hud-controls .btn{ padding:7px 6px; font-size:12.5px; }
+    #btnPause{ min-width:40px; padding:7px 6px; }
+    #btnSpeed2, #btnPhoto{ min-width:40px; }
+  }
+  /* v25, schmale Handys (≤400 px, z. B. iPhone/Fold-Cover): noch
+     eine Stufe enger, damit die Zeile selbst mit fünfstelligem
+     Depotgeld und vierstelligem Budget komplett sichtbar bleibt.
+     Die Buttons bleiben 42 px hoch und mindestens 38 px breit. */
+  @media (max-width:400px){
+    .hud{ padding:6px 5px; }
+    .hud .stat.money{ padding:2px 6px 3px; }
+    .clock .value{ font-size:18px; }
+    .hud-controls .btn{ padding:7px 4px; font-size:12px; }
+    #btnPause{ min-width:38px; padding:7px 4px; }
+    #btnSpeed2, #btnPhoto{ min-width:38px; }
+  }
+  /* v25, sehr schmale Handys (≤370 px): letzte Stufe – selbst die
+     Kombination aus fünfstelligem Depotgeld und vierstelligem
+     Budget passt damit noch komplett in die Zeile. */
+  @media (max-width:370px){
+    .hud{ gap:3px; padding:6px 4px; }
+    .hud .stat{ padding:0 1px 0 1px; }
+    .hud .stat.money{ padding:2px 5px 3px; }
+    .hud-controls{ gap:3px; }
+    .hud-controls .btn{ padding:7px 3px; font-size:11.5px; }
+    #btnPause{ padding:7px 3px; }
+  }
+  /* Fix 3 (Event-Karten): Lange Folgen-Texte („−10 Sauberkeit ·
+     alle Wagen außer Waschanlage") liefen als einzeilige Pille
+     rechts aus der Karte. Chips dürfen jetzt in der Pille
+     umbrechen, statt zu überlaufen – kein Text wird gekürzt. */
+  .ev-chip{ white-space:normal; overflow-wrap:break-word; min-width:0; max-width:100%; }
+  .choice-chips{ min-width:0; }
 </style>
 
 <style>
@@ -11481,7 +11540,17 @@
     var clockMul = DIFFS[difficulty].clockMul || 1;
     var dt = baseDt * clockMul;
     var workDt = baseDt * (1 + (clockMul - 1) * 0.35);
-    if(S.turboRemaining > 0) S.turboRemaining = Math.max(0, S.turboRemaining - dt);
+    /* v25 (Kontrollrunden-Fund): Während des Tutorials steht die
+       Nacht-Uhr still – auch in den Echt-Sequenz-Schritten. Nur die
+       Stations-/Kontroll-Arbeit läuft dort weiter (workDt), damit
+       der geführte Wagen fertig wird. Spawn, Abfahrts-Fristen,
+       Booster-Timer und das Nacht-Ende hängen an der Uhr (clockDt)
+       und können so nie unter dem offenen Tutorial durchschlagen –
+       in v24 endete eine Nacht um 06:00 unter dem Tutorial, wenn
+       die Sequenz lange dauerte. Nach dem Tutorial läuft die Nacht
+       ab der angehaltenen Uhrzeit normal weiter. */
+    var clockDt = tut.active ? 0 : dt;
+    if(S.turboRemaining > 0) S.turboRemaining = Math.max(0, S.turboRemaining - clockDt);
     /* v19 (Punkt 7b): Verlaufs-Zähler für Missionen „Ohne Kredit" und
        „Parallelbetrieb" */
     if(S.money < 0) S.wentNegative = true;
@@ -11490,9 +11559,9 @@
     if(busyCount > S.maxParallel) S.maxParallel = busyCount;
     if(S.freezeRemaining > 0){
       /* Zeitstopp: Uhr steht, Arbeit läuft weiter */
-      S.freezeRemaining = Math.max(0, S.freezeRemaining - dt);
+      S.freezeRemaining = Math.max(0, S.freezeRemaining - clockDt);
     }else{
-      S.time += dt;
+      S.time += clockDt;
     }
 
     while(S.spawnIdx < S.spawnTimes.length && S.time >= S.spawnTimes[S.spawnIdx]){
@@ -11528,7 +11597,10 @@
       if(S.stations[key].current==null) promoteQueue(key);
     });
     checkMissions();
-    if(S.spawnIdx >= S.spawnTimes.length && S.trams.length===0){ endShift(); return; }
+    /* v25: Kein Schichtende unter dem offenen Tutorial (die Uhr
+       steht dann ohnehin still – dieser Guard deckt den Fall ab,
+       dass der letzte Wagen gerade in der Sequenz abgefahren ist). */
+    if(!tut.active && S.spawnIdx >= S.spawnTimes.length && S.trams.length===0){ endShift(); return; }
     if(S.time >= 480){ endShift(); return; }
     renderAll();
     tutWatch(); /* v24: Auto-Schritte der Tutorial-Sequenz überwachen */
@@ -13153,6 +13225,20 @@
         el.scrollIntoView({ behavior:"smooth", block:"center" });
         setTimeout(function(){ tutNudgeAboveCard(el); }, 380);
       }, 60);
+      /* v25 (Kontrollrunden-Fund): Später Abgleich im Ruhezustand –
+         der Smooth-Scroll kann den ersten Nudge (380 ms) noch
+         überstimmen, dann rutscht das Ziel (v. a. der lange
+         Fundbüro-Eintrag in Schritt 7) wieder unter die Karte und
+         sein Button ist verdeckt. Der späte Lauf misst nach, zieht
+         Ziel + Sperr-Loch endgültig über die Karte und tut ohne
+         Überlappung nichts. Läuft nur, wenn der Schritt noch aktiv
+         ist (kein veralteter Lauf nach einem Schrittwechsel). */
+      var stepAtShow = tut.step;
+      setTimeout(function(){
+        if(!tut.active || tut.step !== stepAtShow) return;
+        tutNudgeAboveCard(el);
+        tutLockUpdate();
+      }, 1050);
     }
     /* v24: Loch der Klicksperre auf das neue Ziel setzen (und dem
        Smooth-Scroll hinterher aktualisieren). */
@@ -13190,6 +13276,13 @@
     saveGame();
     tutClearHighlight();
     $("tutCard").hidden = true;
+    /* v25 (Constantins Fund): Nach dem Tutorial immer im Depot des
+       gestarteten Spiels landen – nicht auf dem letzten Tutorial-
+       Bildschirm (Missionen-/Welten-Karte) stehen bleiben. Gilt für
+       das reguläre Ende und fürs Überspringen gleichermaßen; ein
+       evtl. noch offenes Wagen-Blatt wird mit geschlossen. */
+    closeSheet();
+    showTab("depot");
     if(S && S.running && !S.over){
       S.paused = false;
       flashHint(finished ? "Los geht's! Wagen antippen." : "Wagen antippen.");
