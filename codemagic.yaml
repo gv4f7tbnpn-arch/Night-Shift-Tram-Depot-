@@ -201,15 +201,22 @@ workflows:
           # unserem Schluessel einwandfrei findet (apps list: Id 6850572059),
           # aber der Publish-Weg der CLI die --apple-id nicht an altool
           # weitergab (Builds 6b2b0cc7/6b2b0d92: altool-Fehler 19 "Unable to
-          # find Apple ID for Bundle ID"). altool findet den Schluessel nur
-          # ueber den Standard-Dateinamen AuthKey_<Key-ID>.p8 im
-          # Standard-Ordner — deshalb die Kopie dorthin.
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          cp "$HOME/asc_api_key.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_$APP_STORE_CONNECT_KEY_IDENTIFIER.p8"
+          # find Apple ID for Bundle ID"). Build 6b2b0f98 (direktes altool):
+          # CryptoKit-Fehler -171 beim Signieren — altool hat auf seinem
+          # Suchpfad vermutlich eine alte/fehlerhafte Schluessel-Kopie
+          # geladen statt unserer normalisierten Datei. Deshalb jetzt:
+          # API_PRIVATE_KEYS_DIR fest auf einen eigenen Ordner zeigen, der
+          # NUR unsere validierte Datei mit dem Standard-Dateinamen
+          # AuthKey_<Key-ID>.p8 enthaelt, und vorher Schluessel-Typ loggen.
+          KEY_DIR="$HOME/asc_keys"
+          mkdir -p "$KEY_DIR"
+          cp "$HOME/asc_api_key.p8" "$KEY_DIR/AuthKey_$APP_STORE_CONNECT_KEY_IDENTIFIER.p8"
+          openssl pkey -in "$KEY_DIR/AuthKey_$APP_STORE_CONNECT_KEY_IDENTIFIER.p8" -text -noout | head -3
+          ls -la "$KEY_DIR"
           IPA=$(find "$CM_BUILD_DIR" -name "*.ipa" -type f | head -1)
           echo "Publishing $IPA to TestFlight"
           test -n "$IPA"
-          xcrun altool --upload-app -f "$IPA" -t ios \
+          API_PRIVATE_KEYS_DIR="$KEY_DIR" xcrun altool --upload-app -f "$IPA" -t ios \
             --apiKey "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
             --apple-id 6850572059
