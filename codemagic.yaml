@@ -34,6 +34,43 @@ workflows:
       - name: Sync Capacitor
         script: |
           npx cap sync ios
+      - name: Set iOS audio session to Playback (sound also with silent switch)
+        script: |
+          # v18: TestFlight-Build 1.0.0 (1) war in der nativen App komplett
+          # stumm (Intro + In-Game). Ohne Kategorie nutzt die WKWebView die
+          # ambient-Session -> der iOS-Stummschalter stummschaltet alles.
+          # Kategorie .playback in der AppDelegate setzen + hart verifizieren.
+          python3 - <<'PYEOF'
+          import sys
+          p = 'ios/App/App/AppDelegate.swift'
+          s = open(p).read()
+          if 'AVAudioSession' in s:
+              print('Audio session already configured')
+              sys.exit(0)
+          if 'import Capacitor' in s and 'import AVFoundation' not in s:
+              s = s.replace('import Capacitor', 'import AVFoundation' + chr(10) + 'import Capacitor', 1)
+          i = s.find('didFinishLaunchingWithOptions')
+          j = s.find('{', i) if i >= 0 else -1
+          if j < 0:
+              print('ERROR: didFinishLaunchingWithOptions anchor not found in AppDelegate.swift')
+              sys.exit(1)
+          insert = chr(10) + '        // Night Shift: Playback-Session, damit Intro- und Spiel-Ton auch im Stummmodus erklingen.' + chr(10) + '        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)' + chr(10) + '        try? AVAudioSession.sharedInstance().setActive(true)'
+          s = s[:j+1] + insert + s[j+1:]
+          open(p, 'w').write(s)
+          print('Audio session patch applied')
+          PYEOF
+          grep -q 'setCategory(.playback' ios/App/App/AppDelegate.swift
+      - name: Verify native plugins made it into the build
+        script: |
+          # v18-Lektion: Build #16 lief OHNE Plugins (Repo-package.json war
+          # veraltet) -> Shop 'nicht verfuegbar', kein AdMob/Push/Share.
+          # Nie wieder still ohne Plugins bauen: hart pruefen.
+          grep -q '"@capgo/native-purchases"' package.json
+          grep -q '"@capacitor-community/admob"' package.json
+          grep -q '"@capacitor/local-notifications"' package.json
+          grep -rq 'native-purchases' ios/App
+          grep -rq 'admob' ios/App
+          echo 'Native plugins present in iOS project'
       - name: Set AdMob App ID in Info.plist (echte AdMob-App-ID seit 21.12.2026)
         script: |
           PLIST="ios/App/App/Info.plist"
@@ -107,6 +144,43 @@ workflows:
       - name: Sync Capacitor
         script: |
           npx cap sync ios
+      - name: Set iOS audio session to Playback (sound also with silent switch)
+        script: |
+          # v18: TestFlight-Build 1.0.0 (1) war in der nativen App komplett
+          # stumm (Intro + In-Game). Ohne Kategorie nutzt die WKWebView die
+          # ambient-Session -> der iOS-Stummschalter stummschaltet alles.
+          # Kategorie .playback in der AppDelegate setzen + hart verifizieren.
+          python3 - <<'PYEOF'
+          import sys
+          p = 'ios/App/App/AppDelegate.swift'
+          s = open(p).read()
+          if 'AVAudioSession' in s:
+              print('Audio session already configured')
+              sys.exit(0)
+          if 'import Capacitor' in s and 'import AVFoundation' not in s:
+              s = s.replace('import Capacitor', 'import AVFoundation' + chr(10) + 'import Capacitor', 1)
+          i = s.find('didFinishLaunchingWithOptions')
+          j = s.find('{', i) if i >= 0 else -1
+          if j < 0:
+              print('ERROR: didFinishLaunchingWithOptions anchor not found in AppDelegate.swift')
+              sys.exit(1)
+          insert = chr(10) + '        // Night Shift: Playback-Session, damit Intro- und Spiel-Ton auch im Stummmodus erklingen.' + chr(10) + '        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)' + chr(10) + '        try? AVAudioSession.sharedInstance().setActive(true)'
+          s = s[:j+1] + insert + s[j+1:]
+          open(p, 'w').write(s)
+          print('Audio session patch applied')
+          PYEOF
+          grep -q 'setCategory(.playback' ios/App/App/AppDelegate.swift
+      - name: Verify native plugins made it into the build
+        script: |
+          # v18-Lektion: Build #16 lief OHNE Plugins (Repo-package.json war
+          # veraltet) -> Shop 'nicht verfuegbar', kein AdMob/Push/Share.
+          # Nie wieder still ohne Plugins bauen: hart pruefen.
+          grep -q '"@capgo/native-purchases"' package.json
+          grep -q '"@capacitor-community/admob"' package.json
+          grep -q '"@capacitor/local-notifications"' package.json
+          grep -rq 'native-purchases' ios/App
+          grep -rq 'admob' ios/App
+          echo 'Native plugins present in iOS project'
       - name: Set AdMob App ID in Info.plist (echte AdMob-App-ID seit 21.12.2026)
         script: |
           PLIST="ios/App/App/Info.plist"
