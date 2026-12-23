@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support – Night Shift: Tram Depot</title>
+<style>
+  :root{--bg:#0b1020;--card:#141b31;--text:#e8ecf6;--muted:#9aa6c4;--accent:#e23b3b;--gold:#f2b138}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.55}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 18px 56px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font-size:1.5rem;margin:.4em 0 .2em}
+  h2{font-size:1.05rem;margin:0 0 .35em;color:var(--gold)}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border-radius:14px;padding:14px 18px;margin-top:12px}
+  .card p{margin:.2em 0}
+  .lang{display:flex;gap:8px}
+  .lang button{background:var(--card);color:var(--muted);border:1px solid #2a3557;border-radius:999px;padding:7px 16px;font-size:.95rem;cursor:pointer}
+  .lang button.on{color:#fff;border-color:var(--accent);background:#232c4a}
+  a{color:var(--gold)}
+  .tram{color:var(--accent);font-weight:700;letter-spacing:.04em}
+  .mail{display:inline-block;margin-top:10px;background:var(--accent);color:#fff;text-decoration:none;padding:11px 20px;border-radius:999px;font-weight:600}
+  footer{margin-top:34px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tram">NIGHT SHIFT: TRAM DEPOT</div>
+    <div class="lang">
+      <button id="btn-de" class="on" onclick="setLang('de')">Deutsch</button>
+      <button id="btn-en" onclick="setLang('en')">English</button>
+    </div>
+  </header>
+
+  <!-- ================= DEUTSCH ================= -->
+  <main id="de">
+    <h1>Support &amp; Hilfe</h1>
+    <p class="muted">Die häufigsten Fragen – kurz beantwortet. Nicht fündig geworden?
+    Schreib uns: <a href="mailto:appforge.studio.eu@gmail.com">appforge.studio.eu@gmail.com</a></p>
+
+    <div class="card">
+      <h2>Wie stelle ich meine Käufe wieder her?</h2>
+      <p>Öffne im Spiel den Shop und tippe auf „Käufe wiederherstellen". Deine
+      dauerhaften Käufe (z. B. Starter-Pack, Depot-Pass, „Werbung entfernen",
+      Waschanlagen) werden über dein App-Store-/Google-Play-Konto erneut
+      freigeschaltet – wichtig ist nur, dass du mit demselben Konto angemeldet
+      bist wie beim Kauf. Verbrauchbare Inhalte (Depotgeld, Booster-Bündel)
+      können nicht wiederhergestellt werden.</p>
+    </div>
+
+    <div class="card">
+      <h2>Wie schalte ich die Werbung aus?</h2>
+      <p>Im Shop gibt es den Kauf „Werbung entfernen". Danach erscheint keine
+      Zwischenwerbung mehr zwischen den Nächten. Die freiwillige
+      Belohnungs-Werbung bleibt verfügbar, falls du sie für Boni nutzen willst –
+      sie startet nur, wenn du sie selbst antippst.</p>
+    </div>
+
+    <div class="card">
+      <h2>Kein Ton im Spiel?</h2>
+      <p>Das Spiel hat nur Soundeffekte, keine Musik. Prüfe: Stummschalter /
+      „Nicht stören" am Gerät, Lautstärke, und den Ton-Schalter in den
+      Spiel-Einstellungen. Kopfhörer oder Bluetooth-Lautsprecher können den
+      Ton umleiten.</p>
+    </div>
+
+    <div class="card">
+      <h2>Wo liegt mein Spielstand? Neues Gerät – was tun?</h2>
+      <p>Der Spielstand wird nur auf deinem Gerät gespeichert (kein Konto,
+      keine Cloud). Beim Gerätewechsel startet das Spiel daher neu; deine
+      Käufe kannst du aber jederzeit über „Käufe wiederherstellen" zurückholen
+      (siehe oben).</p>
+    </div>
+
+    <div class="card">
+      <h2>Das Spiel erinnert mich abends – wie stelle ich das ab?</h2>
+      <p>In den Spiel-Einstellungen gibt es den Schalter „Benachrichtigungen".
+      Oder du entziehst die Erlaubnis in den Geräte-Einstellungen. Es ist nur
+      eine lokale Erinnerung um 19:00 Uhr, maximal einmal pro Tag.</p>
+    </div>
+
+    <div class="card">
+      <h2>Ein Kauf wurde abgebucht, aber nicht freigeschaltet?</h2>
+      <p>Spiel neu starten und „Käufe wiederherstellen" tippen. Hilft das nicht,
+      schreib uns an die Support-Mail mit Zeitpunkt des Kaufs und dem Produkt –
+      wir kümmern uns darum.</p>
+    </div>
+
+    <a class="mail" href="mailto:appforge.studio.eu@gmail.com">✉ Support-Mail schreiben</a>
+  </main>
+
+  <!-- ================= ENGLISH ================= -->
+  <main id="en" hidden>
+    <h1>Support &amp; Help</h1>
+    <p class="muted">The most common questions, answered briefly. Still stuck?
+    Write to us: <a href="mailto:appforge.studio.eu@gmail.com">appforge.studio.eu@gmail.com</a></p>
+
+    <div class="card">
+      <h2>How do I restore my purchases?</h2>
+      <p>Open the shop in the game and tap “Restore purchases”. Your permanent
+      purchases (e.g. Starter Pack, Depot Pass, “Remove Ads”, wash systems)
+      are unlocked again via your App Store / Google Play account – just make
+      sure you are signed in with the same account you bought with. Consumable
+      content (Depot Coins, Booster Bundle) cannot be restored.</p>
+    </div>
+
+    <div class="card">
+      <h2>How do I turn off the ads?</h2>
+      <p>The shop offers the “Remove Ads” purchase. After that, no more
+      interstitial ads appear between nights. Optional rewarded ads remain
+      available if you want to use them for bonuses – they only start when
+      you tap them yourself.</p>
+    </div>
+
+    <div class="card">
+      <h2>No sound in the game?</h2>
+      <p>The game has sound effects only, no music. Please check: mute switch /
+      Do Not Disturb on your device, volume, and the sound toggle in the game
+      settings. Headphones or Bluetooth speakers may reroute the audio.</p>
+    </div>
+
+    <div class="card">
+      <h2>Where is my save game? What if I get a new device?</h2>
+      <p>Your save game is stored only on your device (no account, no cloud).
+      On a new device the game therefore starts fresh; your purchases can
+      always be brought back via “Restore purchases” (see above).</p>
+    </div>
+
+    <div class="card">
+      <h2>The game reminds me in the evening – how do I stop it?</h2>
+      <p>There is a “Notifications” toggle in the game settings, or you can
+      revoke the permission in your device settings. It is only a local
+      reminder at 7:00 pm, at most once a day.</p>
+    </div>
+
+    <div class="card">
+      <h2>I was charged but my purchase is not unlocked?</h2>
+      <p>Restart the game and tap “Restore purchases”. If that does not help,
+      email our support with the time of purchase and the product – we will
+      sort it out.</p>
+    </div>
+
+    <a class="mail" href="mailto:appforge.studio.eu@gmail.com">✉ Email support</a>
+  </main>
+
+  <footer>AppForge Studio · Night Shift: Tram Depot · <a href="privacy.html">Datenschutz / Privacy</a></footer>
+</div>
+<script>
+  function setLang(l){
+    document.getElementById('de').hidden = l !== 'de';
+    document.getElementById('en').hidden = l !== 'en';
+    document.getElementById('btn-de').classList.toggle('on', l === 'de');
+    document.getElementById('btn-en').classList.toggle('on', l === 'en');
+    document.documentElement.lang = l;
+  }
+  if ((navigator.language || 'de').toLowerCase().indexOf('de') !== 0) setLang('en');
+</script>
+</body>
+</html>
