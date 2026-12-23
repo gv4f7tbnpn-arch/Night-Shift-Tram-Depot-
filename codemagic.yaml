@@ -250,19 +250,18 @@ workflows:
           # Build 6b2b0184) — deshalb Versionen direkt in der Projektdatei
           # setzen (xcode-version-unabhaengig).
           cd ios/App
-          # Build #17 (23.12.2026) scheiterte beim Upload mit 409 „bundle version
-          # must be higher": get-latest-app-store-build-number sieht reine
-          # TestFlight-Builds NICHT (gab 0 zurueck -> Buildnummer wieder 1).
-          # Deshalb Maximum aus App-Store- UND TestFlight-Stand nehmen und bei
-          # unlesbaren Werten HART abbrechen (kein stilles „|| echo 0" mehr).
-          APPSTORE_LATEST=$(app-store-connect get-latest-app-store-build-number 6850572059)
-          TESTFLIGHT_LATEST=$(app-store-connect get-latest-testflight-build-number 6850572059)
-          case "$APPSTORE_LATEST" in ''|*[!0-9]*) echo "ERROR: App-Store-Buildnummer nicht lesbar: '$APPSTORE_LATEST'"; exit 1;; esac
-          case "$TESTFLIGHT_LATEST" in ''|*[!0-9]*) echo "ERROR: TestFlight-Buildnummer nicht lesbar: '$TESTFLIGHT_LATEST'"; exit 1;; esac
-          LATEST=$APPSTORE_LATEST
-          if [ "$TESTFLIGHT_LATEST" -gt "$LATEST" ]; then LATEST=$TESTFLIGHT_LATEST; fi
+          # Buildnummer-Historie (23.12.2026): #17 scheiterte beim Upload mit
+          # 409 „bundle version must be higher" — get-latest-app-store-build-
+          # number sieht reine TestFlight-Builds nicht (gab 0 -> Nummer blieb 1).
+          # #18 scheiterte, weil dieselbe Abfrage bei „kein App-Store-Build"
+          # mit LEEREM Ergebnis endet (None) statt mit 0. Loesung (im CLI-
+          # Quellcode verifiziert): Der kombinierte Befehl get-latest-build-
+          # number fragt App Store UND TestFlight ab und gibt den hoechsten
+          # vorhandenen Stand zurueck. Leer = echter Fehler -> hart abbrechen.
+          LATEST=$(app-store-connect get-latest-build-number 6850572059)
+          case "$LATEST" in ''|*[!0-9]*) echo "ERROR: Buildnummer nicht lesbar: '$LATEST'"; exit 1;; esac
           BUILD_NUMBER=$((LATEST + 1))
-          echo "Build number: $BUILD_NUMBER (app-store latest: $APPSTORE_LATEST, testflight latest: $TESTFLIGHT_LATEST)"
+          echo "Build number: $BUILD_NUMBER (latest existing: $LATEST)"
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUMBER/" App.xcodeproj/project.pbxproj
           sed -i '' "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.0.0/" App.xcodeproj/project.pbxproj
           grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" App.xcodeproj/project.pbxproj | sort -u
