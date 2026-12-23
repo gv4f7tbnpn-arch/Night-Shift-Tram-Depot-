@@ -403,7 +403,14 @@
   body.tut-open .tab-panel:not([data-panel="depot"]){ padding-bottom:400px; }
   #tutLock{ position:fixed; inset:0; z-index:250; pointer-events:none; }
   #tutLock[hidden]{ display:none; }
-  #tutLock i{ position:absolute; display:block; background:transparent; pointer-events:auto; touch-action:none; }
+  /* v26: Die Sperr-Streifen sind jetzt der deckende Dimmer des
+     Tutorials (vorher transparent – dadurch schienen Spiel-UI,
+     Fundbüro-Karten, Ruf-Panel und das „Ausfahrt geben"-Panel
+     geisterhaft durch die Tutorial-Schicht, Constantins Video-
+     Befund). Nur das Loch um das markierte Ziel und die Karte
+     (z-index 260) bleiben hell; fremde Blätter/Popovers unter
+     z-index 250 sind damit weder sichtbar noch aktiv. */
+  #tutLock i{ position:absolute; display:block; background:rgba(4,8,20,.96); pointer-events:auto; touch-action:none; }
   .tut-actions{ display:flex; gap:10px; margin-top:16px; }
   .tut-actions .btn{ flex:1; padding:12px; font-size:16px; }
   .tut-actions .btn:disabled{ opacity:.4; cursor:not-allowed; }
@@ -2095,6 +2102,32 @@
   body[data-tab="depot"] .scene{
     flex:1 1 auto; height:auto; min-height:0;
   }
+  /* v26 (Constantins Hauptfund): Die Depot-Szene wurde im festen
+     Flex-Layout auf ein schmales, gestreiftes Band gestaucht, sobald
+     Infoleiste (Fund-Alarm/Effekt-Pills) und Tutorial-Reserve
+     (—tut-h) gleichzeitig Höhe fraßen: gestrecktes Hintergrund-SVG
+     (preserveAspectRatio none → jetzt slice, siehe Szene-Markup),
+     Zonen-Labels und Wagen-Pills stapelten sich im Streifen.
+     Jetzt: Szenen-Mindesthöhe + scrollendes Depot-Panel statt
+     Stauchung, und im Tutorial tritt die Infoleiste zurück
+     (Werte-Chips/Werte-Balken stehen im Wagen-Blatt und in den
+     Tutorial-Schritten selbst – ausser wenn sie gerade das
+     markierte Ziel sind, Schritt „Drei Werte"). */
+  body[data-tab="depot"] .scene{ min-height:260px; }
+  body[data-tab="depot"] .tab-panel[data-panel="depot"]:not([hidden]){
+    overflow-y:auto; overflow-x:hidden;
+  }
+  body.tut-open[data-tab="depot"] .info-chips{ display:none; }
+  body.tut-open[data-tab="depot"] .info-meters:not(.tut-highlight){ display:none; }
+  /* v26: Flex-Kette im Depot so, dass die Szenen-Mindesthöhe in
+     Scrollen des Spielbereichs übersetzt wird statt in ein
+     Überlaufen unter Karten/Blätter: Der Szenen-Wrapper wächst
+     mit seinem Inhalt (min-height:100% erhält das bisherige
+     Vollbild-Verhalten, wenn genug Platz da ist). */
+  @media (max-width:960px){
+    body[data-tab="depot"] .game{ overflow-y:auto; overflow-x:hidden; }
+    body[data-tab="depot"] .game > div:first-child{ height:auto; min-height:100%; }
+  }
   /* Untere Stationen: Beschriftung an die Unterkante, damit das
      Abfahrt-Schild des Wagens darüber Platz hat und nichts abgeschnitten wird */
   #zone-interior .zlabel, #zone-inspect .zlabel{ top:auto; bottom:6px; }
@@ -3615,12 +3648,18 @@
     64%{ opacity:1; transform:translateX(-50%) translateY(3px) scale(1.01); }
     100%{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
   }
-  .tut-card:not([hidden]){ animation:tutSpring .5s var(--ease-spring) both; }
+  /* v26: Die Karten-Animation laeuft NUR beim ersten Erscheinen
+     (Klasse .tut-enter aus tutStart). Vorher startete der Spring
+     bei jedem Schrittwechsel neu – zusammen mit dem Positions-
+     wechsel oben/unten (Sheet-Schritte) flog die Karte quer ueber
+     HUD und Tab-Leiste, was als doppelte HUD-/Tab-Elemente und
+     kollidierende Schritt-Titel wahrgenommen wurde. */
+  .tut-card.tut-enter:not([hidden]){ animation:tutSpring .5s var(--ease-spring) both; }
   @keyframes tutSpring{
     from{ opacity:0; transform:translateX(-50%) translateY(18px) scale(.975); }
     to{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
   }
-  body.tut-sheet-step .tut-card:not([hidden]){ animation-name:tutSpringTop; }
+  body.tut-sheet-step .tut-card.tut-enter:not([hidden]){ animation-name:tutSpringTop; }
   @keyframes tutSpringTop{
     from{ opacity:0; transform:translateX(-50%) translateY(-16px) scale(.975); }
     to{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
@@ -4121,7 +4160,12 @@
   .lost-head{ grid-area:head; min-width:0; }
   .lost-title{
     margin:0; font-size:clamp(27px, 5.5vw, 36px); font-weight:900;
-    line-height:1.05; letter-spacing:-.02em; color:#fff; overflow-wrap:anywhere;
+    line-height:1.05; letter-spacing:-.02em; color:#fff;
+    /* v26: NIE mitten im Wort umbrechen (Befund „Regenschir m" im
+       Tutorial-Video) – lange Namen werden stattdessen kleiner
+       skaliert (siehe Mobile-Regeln unten) und brechen nur an
+       Leerzeichen. */
+    overflow-wrap:normal; word-break:normal; hyphens:none;
   }
   .lost-meta{ margin:5px 0 0; font-size:14px; font-weight:700; color:var(--muted); }
   .lost-entry .lost-choices{
@@ -4143,11 +4187,14 @@
     }
     .lost-stage{ min-height:108px; }
     .lost-entry .lost-choices{ grid-template-columns:1fr; margin-top:0; }
-    .lost-title{ font-size:27px; }
+    /* v26: Titel skaliert mit der Breite, damit auch der laengste
+       Fundstueck-Name („Schlüsselbund", 13 Zeichen) in der schmalen
+       Titelspalte auf EINE Zeile passt statt zu zerbrechen. */
+    .lost-title{ font-size:clamp(20px, 5.9vw, 27px); }
   }
   @media (max-width:380px){
     .lost-entry{ grid-template-columns:112px 1fr; }
-    .lost-title{ font-size:24px; }
+    .lost-title{ font-size:clamp(18px, 5.6vw, 22px); }
     .lost-showcase figcaption{ font-size:12px; }
   }
   @media (prefers-reduced-motion: reduce){
@@ -5271,7 +5318,7 @@
     <div>
       <!-- Scene -->
       <div class="scene" id="scene" aria-label="Straßenbahn-Depot bei Nacht">
-        <svg class="bg" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="bg" viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
             <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="#ffd97a" stop-opacity=".55"/>
@@ -10617,6 +10664,10 @@
          Sequenz per „Nochmal" nicht farmbar und die erste echte
          Nacht wirtschaftlich sauber. */
       sndDone();
+      /* v26: Erledigt-Flag setzen – es wurde bisher nirgends gesetzt,
+         dadurch blieb „Weiter" im Fundbüro-Schritt nach einer
+         Zurück-Navigation für immer gesperrt (Softlock, Fixpunkt 4). */
+      tut.demoLostDone = true;
       saveGame(); renderAll();
       toast("Übungs-Fundstück verschickt ✓ – das war nur die Demo, ganz ohne Belohnung. Bei echten Fundstücken zählt es richtig.");
       if(typeof tutAction === "function") tutAction("lost");
@@ -12994,11 +13045,12 @@
      und ohne Fortschritt (siehe chooseLost). */
   function tutEnsureDemoLost(){
     if(tut.demoLostDone || !S || !S.lostFound) return;
-    for(var i=0;i<S.lostFound.length;i++) if(S.lostFound[i].demo) return;
+    for(var i=0;i<S.lostFound.length;i++) if(S.lostFound[i].demo){ tut._demoPresented = true; return; }
     var src = LOST_ITEMS[0];
     var g = tutGuidedTram();
     S.lostFound.push({ id:++S.lostSeq, name:src.name, icon:src.icon, kind:src.kind,
       fleet: g ? g.fleet : 701, line: g ? g.line : "6", demo:true });
+    tut._demoPresented = true; /* v26: Demo wurde gezeigt (für die Erledigt-Erkennung in tutStepState) */
     lostSig = "__tut__"; /* Render des Fundbüros erzwingen */
     renderLostFound();
   }
@@ -13169,9 +13221,143 @@
       el.classList.remove("tut-highlight");
     });
   }
+  /* ---------- v26: Schritt-Zustands-Sicherung (Anti-Softlock) ----------
+     Constantins Fund (Test-Video 2, 23.12.): Wer die geführte
+     Sequenz vorwärts spielt und dann per „Zurück" wieder in einen
+     Hands-on-Schritt geht (z. B. Fundbüro → Ausfahrt → Endkontrolle),
+     hing fest: Der Demo-Wagen war längst ausgefahren, der Schritt
+     verlangte aber eine Aktion an genau diesem Wagen (Endkontrolle-
+     Button zeigte „erst bereit: … fehlt") – Weiter blieb gesperrt,
+     Ausweg nur „Nochmal"/„Überspringen".
+     Darum stellt tutStepState() beim BETRETEN jedes geführten
+     Schritts (Indizes 1–5) den erwarteten Demo-Zustand wieder her:
+     gültiger Demo-Wagen, aus Station/Warteschlange/Endkontrolle
+     gelöst, Werte je Schritt gesetzt, Wagen ausgewählt. Beim
+     Rückwärts-Betreten (tut._dir < 0) wird der Schritt zusätzlich
+     auf seinen Anfangszustand zurückgesetzt (Arbeit/Endkontrolle
+     erneut spielbar), vorwärts gilt: Schon Erfülltes erkennt der
+     jeweilige autoCheck und lässt den Spieler weiter. */
+  function tutStepStationKey(){
+    if(!tut.guidedMetric) return null;
+    for(var k in STATIONS) if(STATIONS[k].key === tut.guidedMetric) return k;
+    return null;
+  }
+  function tutFreeTram(t){
+    if(!t) return;
+    if(t.state === "busy" && t.station && S.stations[t.station]
+       && S.stations[t.station].current === t.id)
+      S.stations[t.station].current = null;
+    removeFromQueues(t);
+    t.state = "parked"; t.station = null; t.inspectProgress = 0;
+  }
+  function tutValuesReady(g){
+    var tg = curTargets();
+    ["clean","tech","interior"].forEach(function(k){ g[k] = Math.max(g[k], tg[k]); });
+  }
+  function tutStepState(){
+    if(!tut.active || !S || !S.trams) return;
+    var idx = tut.step;
+    if(idx === 6){
+      /* Fundbüro-Schritt: War die Demo schon gezeigt und ist das
+         Übungs-Fundstück nicht mehr da, gilt der Schritt als
+         erledigt – „Weiter" bleibt offen (Erledigt-Erkennung). */
+      if(tut._demoPresented && !tut.demoLostDone && !tutDemoLostEl()) tut.demoLostDone = true;
+      return;
+    }
+    if(idx < 1 || idx > 5) return;
+    var back = tut._dir < 0;
+    var g = tutGuidedTram();
+    var changed = false;
+    function prepareOrSpawn(){
+      tutPrepareGuided();
+      if(!tutGuidedTram()){
+        /* v26: Kein geeigneter Wagen mehr im Depot – der geführte
+           Wagen wurde per Zurück-/Vorwärts-Navigation mehrfach
+           ausgefahren und das Depot ist leer gespielt. Ein
+           Ersatz-Wagen rollt ein, damit der geführte Schritt
+           spielbar bleibt (Fixpunkt 4, kein Softlock). */
+        for(var tries = 0; tries < 3 && !tutGuidedTram(); tries++){
+          spawnTram();
+          tutPrepareGuided();
+        }
+      }
+    }
+    function ensureGuided(){
+      if(tutGuidedTram()) return tutGuidedTram();
+      prepareOrSpawn();
+      changed = true;
+      return tutGuidedTram();
+    }
+    if(idx === 1){
+      /* „Wagen antippen": Demo-Wagen muss abgestellt + unkontrolliert sein. */
+      if(!g || g.inspected || g.state !== "parked"){
+        if(g) tutFreeTram(g);
+        prepareOrSpawn();
+        changed = true;
+      }
+    } else if(idx === 2){
+      /* „Station wählen": genau EINE Station orange, Wagen gewaehlt. */
+      g = ensureGuided(); if(!g) return;
+      var tg2 = curTargets(), low = tut.guidedMetric;
+      if(g.state !== "parked" || g.inspected){ tutFreeTram(g); g.inspected = false; changed = true; }
+      if(low){
+        if(g[low] >= tg2[low]){ g[low] = Math.max(25, tg2[low] - 35); changed = true; }
+        ["clean","tech","interior"].forEach(function(k){
+          if(k !== low && g[k] < tg2[k]){ g[k] = tg2[k]; changed = true; }
+        });
+      }
+      if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
+    } else if(idx === 3){
+      /* „Team arbeitet": Wagen laeuft an der gefuehrten Station
+         (oder ist schon fertig – dann greift der autoCheck). */
+      g = ensureGuided(); if(!g) return;
+      var sk = tutStepStationKey();
+      if(g.state === "inspecting"){ tutFreeTram(g); changed = true; }
+      var done3 = !!tut.guidedMetric && g[tut.guidedMetric] >= 99.9;
+      if(back && done3){
+        tutFreeTram(g);
+        g[tut.guidedMetric] = Math.max(25, curTargets()[tut.guidedMetric] - 35);
+        done3 = false; changed = true;
+      }
+      if(!done3 && sk){
+        if(g.state === "busy" && g.station !== sk){ tutFreeTram(g); changed = true; }
+        if(g.state === "parked"){
+          var st3 = S.stations[sk];
+          if(st3.current == null){ st3.current = g.id; g.state = "busy"; g.station = sk; }
+          else { if(st3.queue.indexOf(g.id) < 0) st3.queue.push(g.id); g.state = "queued"; g.station = sk; }
+          changed = true;
+        }
+      }
+      if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
+    } else if(idx === 4){
+      /* „Endkontrolle": Wagen bereit + unkontrolliert, Platz frei. */
+      g = ensureGuided(); if(!g) return;
+      if(back && g.inspected){ g.inspected = false; g.inspectProgress = 0; changed = true; }
+      if(!g.inspected){
+        if(g.state === "busy" || g.state === "queued"){ tutFreeTram(g); changed = true; }
+        if(g.state !== "inspecting" && !isReady(g)){ tutValuesReady(g); changed = true; }
+        S.trams.forEach(function(t){
+          if(t !== g && t.state === "inspecting"){ t.state = "parked"; t.inspectProgress = 0; changed = true; }
+        });
+      }
+      if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
+    } else if(idx === 5){
+      /* „Ausfahrt!": Wagen bereit zur Ausfahrt, gewaehlt. Ein nach
+         der Ausfahrt neu gewaehlter Ersatz-Wagen kommt kontrolliert
+         an (der Spieler hat die Endkontrolle schon gespielt). */
+      var had5 = !!g;
+      g = ensureGuided(); if(!g) return;
+      if(g.state === "busy" || g.state === "queued" || g.state === "inspecting"){ tutFreeTram(g); changed = true; }
+      if(!isReady(g)){ tutValuesReady(g); changed = true; }
+      if(!had5 && !g.inspected){ g.inspected = true; changed = true; }
+      if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
+    }
+    if(changed){ repairStations(); renderAll(); }
+  }
   function tutShow(){
     if(!tut.active) return;
     var step = TUT_STEPS[tut.step];
+    tutStepState(); /* v26: erwarteten Demo-Zustand des Schritts herstellen */
     if(step.lostDemo) tutEnsureDemoLost(); /* v24: Übungs-Fundstück bereitstellen, bevor das Ziel gesucht wird */
     $("tutCard").hidden = false;
     $("tutCard").scrollTop = 0;
@@ -13252,6 +13438,12 @@
     if(!S || !S.running || S.over) startShift();
     tut.active = true;
     tut.step = 0;
+    tut._dir = 1;
+    tut._demoPresented = false;
+    /* v26: Einblend-Animation nur hier (Start), nicht pro Schritt. */
+    var tc0 = $("tutCard");
+    if(tc0){ tc0.classList.add("tut-enter");
+      setTimeout(function(){ tc0.classList.remove("tut-enter"); }, 700); }
     tut.demoLostDone = false;
     S.paused = false;
     closeSheet();
@@ -13292,14 +13484,12 @@
   function tutAdvance(){
     if(!tut.active || tut.step >= TUT_STEPS.length-1) return;
     tut.step++;
-    /* Kartenposition sofort an den nächsten Schritt anpassen,
-       damit Szene/Sheet/Karte im Übergang nicht kollidieren. */
-    var next = TUT_STEPS[tut.step];
-    var nextEl = next && next.target ? next.target() : null;
-    document.body.classList.toggle("tut-sheet-step",
-      !!(nextEl && nextEl.closest && nextEl.closest("#selCard")));
-    queueFit();
-    setTimeout(tutShow, 350);
+    tut._dir = 1;
+    /* v26: Sofort zeigen statt nach 350 ms – die Verzögerung liess
+       die alte Karte mit altem Titel an der neuen Position stehen
+       (Geister-/Doppelbilder bei Schrittwechseln, Constantins
+       Video-Befund). tutShow setzt die Sheet-Klasse selbst. */
+    tutShow();
   }
   function tutAction(kind){
     if(!tut.active) return;
@@ -14737,13 +14927,13 @@
   $("btnTutorialStart").addEventListener("click", tutStart);
   $("tutNext").addEventListener("click", function(){
     if(tut.step >= TUT_STEPS.length-1) tutEnd(true);
-    else { tut.step++; tutShow(); }
+    else { tut.step++; tut._dir = 1; tutShow(); }
   });
   $("tutBack").addEventListener("click", function(){
-    if(tut.step > 0){ tut.step--; tutShow(); }
+    if(tut.step > 0){ tut.step--; tut._dir = -1; tutShow(); }
   });
   $("tutSkip").addEventListener("click", function(){ tutEnd(false); });
-  $("tutRepeat").addEventListener("click", function(){ tut.step = 0; tutInspPhase = null; tut.demoLostDone = false; closeSheet(); tutPrepareGuided(); tutShow(); });
+  $("tutRepeat").addEventListener("click", function(){ tut.step = 0; tut._dir = 1; tutInspPhase = null; tut.demoLostDone = false; tut._demoPresented = false; closeSheet(); tutPrepareGuided(); tutShow(); });
   document.querySelectorAll("[data-copy]").forEach(function(b){
     b.addEventListener("click", function(){
       var el = $(b.getAttribute("data-copy"));
