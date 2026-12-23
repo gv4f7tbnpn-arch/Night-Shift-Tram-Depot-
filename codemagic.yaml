@@ -256,3 +256,68 @@ workflows:
         script: |
           app-store-connect apps list
           echo "exit=$?"
+
+  asc-key-audit:
+    name: ASC Key Audit (nur Diagnose, kein Build, kein Upload)
+    max_build_duration: 10
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - appstore
+    scripts:
+      - name: RAW fingerprint and apps list with RAW value
+        script: |
+          set +e
+          RAW="$APP_STORE_CONNECT_PRIVATE_KEY"
+          echo "RAW length: $(printf '%s' "$RAW" | wc -c)"
+          case "$RAW" in *"BEGIN"*) echo "RAW contains BEGIN marker" ;; *) echo "RAW has NO BEGIN marker" ;; esac
+          case "$RAW" in *'\n'*) echo "RAW contains literal backslash-n" ;; *) echo "RAW has no literal backslash-n" ;; esac
+          case "$RAW" in *" "*) echo "RAW contains spaces" ;; *) echo "RAW has no spaces" ;; esac
+          printf '%s' "$RAW" > "$HOME/raw_value.txt"
+          echo "--- apps list with RAW group value ---"
+          app-store-connect apps list
+          echo "apps-list-RAW exit=$?"
+      - name: Key file battery (structure only, no key content)
+        script: |
+          set +e
+          KEY_FILE="$HOME/asc_api_key.p8"
+          RAW=$(printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | sed 's/\\n//g' | tr -d ' \t\r\n')
+          BODY=$(printf '%s' "$RAW" | sed 's/-----BEGINPRIVATEKEY-----//; s/-----ENDPRIVATEKEY-----//')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
+          echo "normalized file size: $(wc -c < "$KEY_FILE")"
+          echo "--- asn1parse normalized PEM ---"
+          openssl asn1parse -inform PEM -in "$KEY_FILE" 2>&1 | head -10
+          echo "--- openssl pkey normalized ---"
+          openssl pkey -in "$KEY_FILE" -noout -check 2>&1 | head -3
+          echo "pkey-normalized exit=$?"
+          echo "--- openssl pkey RAW as file ---"
+          openssl pkey -in "$HOME/raw_value.txt" -noout -check 2>&1 | head -3
+          echo "pkey-raw exit=$?"
+          echo "--- RAW base64-decoded as DER ---"
+          base64 -D -i "$HOME/raw_value.txt" -o "$HOME/raw_b64.der" 2>/dev/null
+          echo "raw_b64.der size: $(wc -c < "$HOME/raw_b64.der")"
+          openssl asn1parse -inform DER -in "$HOME/raw_b64.der" 2>&1 | head -10
+          openssl pkey -inform DER -in "$HOME/raw_b64.der" -noout -check 2>&1 | head -3
+          echo "pkey-b64der exit=$?"
+          echo "--- python load test (CLI interpreter) ---"
+          CLI_BIN=$(which app-store-connect)
+          PY=$(head -1 "$CLI_BIN" | sed 's/^#!//')
+          echo "CLI python: $PY"
+          cat > /tmp/keytest.py <<'PYEOF'
+          import sys
+          from cryptography.hazmat.primitives.serialization import load_pem_private_key
+          for path in sys.argv[1:]:
+              try:
+                  k = load_pem_private_key(open(path, 'rb').read(), None)
+                  print("PY_OK", path, type(k).__name__)
+              except Exception as e:
+                  print("PY_FAIL", path, type(e).__name__, str(e)[:120])
+          PYEOF
+          "$PY" /tmp/keytest.py "$KEY_FILE" "$HOME/raw_value.txt"
+          echo "APP_STORE_CONNECT_PRIVATE_KEY=@file:$KEY_FILE" >> $CM_ENV
+      - name: apps list with normalized file override
+        script: |
+          set +e
+          echo "--- apps list with @file override ---"
+          app-store-connect apps list
+          echo "apps-list-file exit=$?"
