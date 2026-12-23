@@ -167,7 +167,7 @@ workflows:
           # Build 6b2b0184) — deshalb Versionen direkt in der Projektdatei
           # setzen (xcode-version-unabhaengig).
           cd ios/App
-          BUILD_NUMBER=$(($(app-store-connect get-latest-app-store-build-number "$BUNDLE_ID" 2>/dev/null || echo 0) + 1))
+          BUILD_NUMBER=$(($(app-store-connect get-latest-app-store-build-number 6850572059 2>/dev/null || echo 0) + 1))
           echo "Build number: $BUILD_NUMBER"
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUMBER/" App.xcodeproj/project.pbxproj
           sed -i '' "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.0.0/" App.xcodeproj/project.pbxproj
@@ -196,10 +196,23 @@ workflows:
             --export-options-plist "$HOME/export_options.plist"
       - name: Publish to TestFlight
         script: |
+          # Upload direkt per altool statt ueber "app-store-connect publish":
+          # Die Diagnose (23.12.2026) zeigt, dass die ASC-API die App mit
+          # unserem Schluessel einwandfrei findet (apps list: Id 6850572059),
+          # aber der Publish-Weg der CLI die --apple-id nicht an altool
+          # weitergab (Builds 6b2b0cc7/6b2b0d92: altool-Fehler 19 "Unable to
+          # find Apple ID for Bundle ID"). altool findet den Schluessel nur
+          # ueber den Standard-Dateinamen AuthKey_<Key-ID>.p8 im
+          # Standard-Ordner — deshalb die Kopie dorthin.
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          cp "$HOME/asc_api_key.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_$APP_STORE_CONNECT_KEY_IDENTIFIER.p8"
           IPA=$(find "$CM_BUILD_DIR" -name "*.ipa" -type f | head -1)
           echo "Publishing $IPA to TestFlight"
           test -n "$IPA"
-          app-store-connect publish --path "$IPA" --apple-id 6850572059
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
+            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            --apple-id 6850572059
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
