@@ -12003,6 +12003,27 @@
     if(sh) sh.scrollTop = 0;
     syncMenuClass();
     resetViewport();
+    if(id === "startOverlay" && sh){
+      /* v29 (Constantins Fund auf echtem iPhone, Build 1.0.0 (8)):
+         Nach der Rückkehr aus dem laufenden Spiel war das Hauptmenü
+         vertikal verschoben – oben eine große Leerfläche, der Titel
+         nur als angeschnittener Streifen sichtbar, der obere Menüblock
+         exakt um die obere Safe-Area (59 pt) nach unten gerutscht,
+         der untere Block blieb über margin-top:auto verankert.
+         Dokument-Scroll und Blatt-Scroll setzt resetViewport() oben
+         bereits zurück (v19/v20) – was fehlte: eine SYNCHRONE
+         Neu-Vermessung + erzwungener Reflow des erneut angezeigten,
+         fixierten Menü-Blatts. Die iOS-WebView übernahm sonst den
+         Layout-Zustand (inkl. Safe-Area-Auflösung des Blatt-Paddings)
+         aus der Spielansicht. Hier wird die Höhe sofort neu gemessen
+         (fitSig wurde in resetViewport() bereits invalidiert) und ein
+         Reflow erzwungen, damit das Menü aus JEDEM Rückkehr-Pfad exakt
+         wie beim frischen App-Start rendert. */
+      fitLayout();
+      void sh.offsetHeight;
+      sh.scrollTop = 0;
+      ov.scrollTop = 0;
+    }
   }
   /* v19 (Punkt 6): Zentrale Viewport-Rettung gegen den globalen
      Scroll-/Viewport-Bug: Nach Menü-Rückwegen blieb das Dokument auf
@@ -13311,7 +13332,7 @@
     tut.guidedId = g.id; tut.guidedMetric = low;
   }
   var TUT_STEPS = [
-    { title:"Wagen kommt an", text:"Nachtschicht: Alle Wagen bis <b>06:00</b> bereit machen.",
+    { title:"Wagen kommt an", text:"Jeder Wagen hat seine <b>eigene Abfahrtszeit</b>. Bereite jeden Wagen rechtzeitig vor und schicke ihn <b>vor seiner persönlichen Deadline</b> los. Die verbleibende Zeit siehst du <b>direkt am Wagen</b>. <b>06:00</b> Uhr ist das Ende der Nachtschicht.",
       target:function(){ return document.querySelector(".hud .clock"); } },
     { title:"Wagen antippen", text:"Tippe auf den <b>markierten Wagen</b>.",
       target:function(){
@@ -15917,6 +15938,17 @@
     ["Endlos-Modus", "Endless mode"],
     ["Alten Depot", "Old Depot"],
     ["Spielstand: ", "Save: "]
+  );
+  /* v29: Tutorial-Schritt 1 (eigene Abfahrtszeit je Wagen) – Fragmente
+     exakt so, wie sie durch die <b>-Markierungen als Textknoten anfallen. */
+  I18N_PHRASES.push(
+    ["Jeder Wagen hat seine ", "Every tram has its "],
+    ["eigene Abfahrtszeit", "own departure time"],
+    [". Bereite jeden Wagen rechtzeitig vor und schicke ihn ", ". Get every tram ready in time and send it out "],
+    ["vor seiner persönlichen Deadline", "before its personal deadline"],
+    [" los. Die verbleibende Zeit siehst du ", ". You can see the time left "],
+    ["direkt am Wagen", "right on the tram"],
+    [" Uhr ist das Ende der Nachtschicht.", " is the end of the night shift."]
   );
 I18N_PHRASES.sort(function(a,b){ return b[0].length - a[0].length; });
   var translateCache = new Map();
