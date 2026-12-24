@@ -12018,8 +12018,14 @@
          aus der Spielansicht. Hier wird die Höhe sofort neu gemessen
          (fitSig wurde in resetViewport() bereits invalidiert) und ein
          Reflow erzwungen, damit das Menü aus JEDEM Rückkehr-Pfad exakt
-         wie beim frischen App-Start rendert. */
-      fitLayout();
+         wie beim frischen App-Start rendert.
+         v30-Erweiterung: Statt des einen synchronen fitLayout() läuft
+         hier die Settle-Kette (settleMenuLayout) – erzwungene Neu-
+         Vermessung ohne Signatur-Guard, über mehrere Frames und
+         700 ms verteilt, damit auch ein erst NACH diesem Aufruf
+         einsetzendes Viewport-/Safe-Area-Settle der WebView (z. B.
+         am Intro-Ende) das Menü noch auf den Endzustand zieht. */
+      settleMenuLayout();
       void sh.offsetHeight;
       sh.scrollTop = 0;
       ov.scrollTop = 0;
@@ -12092,7 +12098,7 @@
      Höhen schrumpfen statt abgeschnitten zu werden. */
   var fitQueued = false;
   var fitSig = "";
-  function fitLayout(){
+  function fitLayout(force){
     var vv = window.visualViewport;
     var h = vv && vv.height ? vv.height : window.innerHeight;
     if(window.innerHeight && h > window.innerHeight) h = window.innerHeight;
@@ -12109,7 +12115,7 @@
       (sigStart && !sigStart.hidden && sigStartSheet ? sigStartSheet.offsetHeight : 0) + "|" +
       (sigTut && !sigTut.hidden ? sigTut.offsetHeight : 0) + "|" +
       (sigScene ? sigScene.clientWidth + "x" + sigScene.clientHeight : "");
-    if(sig === fitSig) return;
+    if(sig === fitSig && !force) return;
     fitSig = sig;
     /* Layout-Thrashing vermeiden: ERST alle Messwerte lesen (hoechstens
        ein Reflow), DANACH alle CSS-Variablen schreiben. Frueher wechselten
@@ -12175,6 +12181,36 @@
     if(fitQueued) return;
     fitQueued = true;
     requestAnimationFrame(function(){ fitQueued = false; fitLayout(); });
+  }
+  /* v30 (Constantins Fund auf echtem iPhone, Build 1.0.0 (9)):
+     Settle-Kette fürs Hauptmenü. Der v29-Fix vermaß das Menü synchron
+     in showOverlay() – beim App-Start lief das aber VOR dem Intro
+     (Boot-Reihenfolge: toMenu() -> playIntro()), also genau in der
+     Phase, in der die iOS-WebView Viewport/Safe-Area noch nicht
+     stabil aufgelöst hat; nach dem Intro-Ende passierte gar keine
+     Vermessung mehr (endIntro() blendete nur das Intro aus, das Menü
+     lag die ganze Zeit fertig darunter). Dazu kommt: Die fitLayout-
+     Signatur enthält KEINEN Safe-Area-Wert und nicht die gesetzte
+     --app-height selbst – ein beim Boot falsch gespeicherter Zustand
+     kann sich für den Guard „unverändert" anfühlen und wird dann nie
+     korrigiert. Diese Kette vermisst deshalb beim Sichtbarwerden des
+     Menüs ERZWUNGEN neu (ohne Signatur-Guard): sofort synchron, dann
+     über die nächsten Frames (rAF) und noch einmal nach 700 ms, wenn
+     auch späte Viewport-/Inset-Settle-Schritte der WebView durch
+     sind. Alle Writes sind idempotent – bei korrektem Zustand ändert
+     die Kette nichts. */
+  var menuSettleTimer = null;
+  function settleMenuLayout(){
+    fitSig = "";
+    fitLayout(true);
+    var frames = 0;
+    (function again(){
+      frames++;
+      if(frames > 5) return;
+      requestAnimationFrame(function(){ fitLayout(true); again(); });
+    })();
+    if(menuSettleTimer) clearTimeout(menuSettleTimer);
+    menuSettleTimer = setTimeout(function(){ menuSettleTimer = null; fitLayout(true); }, 700);
   }
   window.addEventListener("resize", queueFit);
   window.addEventListener("orientationchange", queueFit);
@@ -15476,6 +15512,10 @@
 
   /* ---------- App-Intro: Animation + Titel, nur Soundeffekte, keine Musik ---------- */
   var introTimers = [], introPlaying = false, introPausedGame = false;
+  /* v30: War das Hauptmenü sichtbar, als das Intro startete? Dann wird
+     es während des Intros versteckt und am Intro-Ende neu eingeblendet
+     (siehe playIntro/endIntro). */
+  var introMenuWasOpen = false;
   var introMutedByPolicy = false, introFlowArmed = false;
   var introReduced = false;
   /* Ablauf-Timer (Titel-/End-Sicherheitsnetz) erst scharf schalten,
@@ -15514,6 +15554,20 @@
     introTimers.forEach(clearTimeout); introTimers = [];
     var el = $("introOverlay");
     el.classList.add("done");
+    /* v30: Das Hauptmenü wird ERST JETZT eingeblendet (während des
+       Intros war es versteckt, siehe playIntro) – showOverlay() setzt
+       Scroll/Viewport zurück und startet die Settle-Vermessung
+       (settleMenuLayout). Vorher lag das beim Boot vermessene Menü
+       die ganze Intro-Dauer unverändert unter dem Video; auf dem
+       echten iPhone erschien es dadurch mit abgeschnittenem Titel
+       (Versatz um die obere Safe-Area) und schimmerte in den ersten
+       Intro-Frames sogar durch das Video hindurch. Das Einblenden
+       hier – zu Beginn des .55s-Ausblendens – ergibt den gewollten
+       Crossfade: Menü legt sich unter das ausblendende Intro. */
+    if(introMenuWasOpen){
+      introMenuWasOpen = false;
+      showOverlay("startOverlay");
+    }
     var vidEnd = $("introVideo");
     if(vidEnd){ try{ vidEnd.pause(); }catch(e){} }
     var bgEnd = $("introBgVideo");
@@ -15556,6 +15610,15 @@
     introTimers.forEach(clearTimeout); introTimers = [];
     if(S && S.running && !S.paused && !S.over){ S.paused = true; introPausedGame = true; }
     el.hidden = false;
+    /* v30: Hauptmenü während des Intros komplett verstecken. Es wurde
+       beim Boot (toMenu vor playIntro) bereits aufgebaut – läge es
+       sichtbar unter dem Intro, schimmert es auf dem iPhone durch
+       die Video-Ebene hindurch (Constantins Video, Frame 1) und sein
+       Layout stammt aus der instabilen Startphase der WebView.
+       endIntro() blendet es am Ende frisch ein (mit Settle-Kette). */
+    var startOv = $("startOverlay");
+    introMenuWasOpen = !!(startOv && !startOv.hidden);
+    if(introMenuWasOpen){ startOv.hidden = true; syncMenuClass(); }
     el.classList.remove("done", "play", "title-in", "intro-still");
     introTitleShown = false;
     /* Der einzige Button im Intro: „Überspringen“ (jederzeit). */
