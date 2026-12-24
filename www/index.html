@@ -4833,9 +4833,30 @@
        Kompakt-Stufe darf den Titel ausblenden (die Stufen ändern
        nur die Schriftgröße, Minimum 26 px). */
     color:#ffffff; font-weight:900;
+    /* v33: Paint-Kette geschlossen und massiv. Die Glyphen werden
+       AUSSCHLIESSLICH über color + -webkit-text-fill-color in genau
+       dieser Farbe gezeichnet; jeder andere Paint-Mechanismus ist
+       am Titel ausdrücklich abgeschaltet (kein Gradient-Clip wie
+       beim Intro-Titel, keine transparente Füllung, kein Stroke,
+       kein Filter, keine Maske, keine Blendung, kein Schatten).
+       Anlass: Geräte-Befund 24.12. (diag.html) – Layout, computed
+       color/opacity/visibility waren auf dem iPhone perfekt, aber
+       iOS-WebKit zeichnete die Glyphen des Titels nicht. */
+    -webkit-text-fill-color:#ffffff;
+    background:none; -webkit-background-clip:border-box; background-clip:border-box;
+    -webkit-text-stroke:0px; filter:none; -webkit-mask-image:none; mask-image:none;
+    mix-blend-mode:normal; text-shadow:none; opacity:1; visibility:visible;
   }
   #startOverlay .sheet h1 br{ display:block; }
-  #startOverlay .sheet h1 .red{ margin-left:0; color:#ff4b52; }
+  #startOverlay .sheet h1 .red{
+    margin-left:0; color:#ff4b52;
+    /* v33: Wie Zeile 1 – ausschließlich solide Füllfarbe, alle
+       anderen Paint-Mechanismen ausdrücklich aus (s. h1-Regel). */
+    -webkit-text-fill-color:#ff4b52;
+    background:none; -webkit-background-clip:border-box; background-clip:border-box;
+    -webkit-text-stroke:0px; filter:none; -webkit-mask-image:none; mask-image:none;
+    mix-blend-mode:normal; text-shadow:none; opacity:1; visibility:visible;
+  }
   #startOverlay .start-line{
     font-size:16.5px; font-weight:700; color:#c6d4f2;
     text-align:center; margin:0 0 20px;
@@ -12097,38 +12118,33 @@
      landete sonst beim nächsten Öffnen mitten drin. */
   function showOverlay(id){
     var ov = $(id);
+    var sh = ov.querySelector(".sheet, .settings-sheet, .purchase-sheet");
+    var isStart = (id === "startOverlay" && !!sh);
+    /* v33 (Struktur-Fix): Das Start-Menü wird VOR dem Sichtbarwerden
+       vollständig vermessen und auf seine endgültige menu-tight-Stufe
+       gebracht – das Blatt layoutet dabei per visibility:hidden, wird
+       aber noch NICHT gezeichnet. Erst wenn die Settle-Vermessung
+       komplett durch ist, wird es sichtbar geschaltet; danach mutiert
+       an #startOverlay/.sheet nichts mehr (Guard in fitLayout, siehe
+       settleMenuLayout). Hintergrund: v29–v32 vermaßen das Menü erst
+       NACH dem Einblenden (v30/v31: Settle-Kette mit bis zu 7
+       fitLayout-Läufen über ~700 ms, die wiederholt die menu-tight-
+       Klassen und damit die font-size des Titels wechselten) – auf
+       dem echten iPhone blieben die Titel-Glyphen dabei trotz
+       perfektem Layout ungezeichnet (Paint-Restzustand in WebKit,
+       Geräte-Befund per diag.html, 24.12.2026). */
+    if(isStart) ov.style.visibility = "hidden";
     ov.hidden = false;
     ov.scrollTop = 0;
-    var sh = ov.querySelector(".sheet, .settings-sheet, .purchase-sheet");
     if(sh) sh.scrollTop = 0;
     syncMenuClass();
     resetViewport();
-    if(id === "startOverlay" && sh){
-      /* v29 (Constantins Fund auf echtem iPhone, Build 1.0.0 (8)):
-         Nach der Rückkehr aus dem laufenden Spiel war das Hauptmenü
-         vertikal verschoben – oben eine große Leerfläche, der Titel
-         nur als angeschnittener Streifen sichtbar, der obere Menüblock
-         exakt um die obere Safe-Area (59 pt) nach unten gerutscht,
-         der untere Block blieb über margin-top:auto verankert.
-         Dokument-Scroll und Blatt-Scroll setzt resetViewport() oben
-         bereits zurück (v19/v20) – was fehlte: eine SYNCHRONE
-         Neu-Vermessung + erzwungener Reflow des erneut angezeigten,
-         fixierten Menü-Blatts. Die iOS-WebView übernahm sonst den
-         Layout-Zustand (inkl. Safe-Area-Auflösung des Blatt-Paddings)
-         aus der Spielansicht. Hier wird die Höhe sofort neu gemessen
-         (fitSig wurde in resetViewport() bereits invalidiert) und ein
-         Reflow erzwungen, damit das Menü aus JEDEM Rückkehr-Pfad exakt
-         wie beim frischen App-Start rendert.
-         v30-Erweiterung: Statt des einen synchronen fitLayout() läuft
-         hier die Settle-Kette (settleMenuLayout) – erzwungene Neu-
-         Vermessung ohne Signatur-Guard, über mehrere Frames und
-         700 ms verteilt, damit auch ein erst NACH diesem Aufruf
-         einsetzendes Viewport-/Safe-Area-Settle der WebView (z. B.
-         am Intro-Ende) das Menü noch auf den Endzustand zieht. */
+    if(isStart){
       settleMenuLayout();
       void sh.offsetHeight;
       sh.scrollTop = 0;
       ov.scrollTop = 0;
+      ov.style.visibility = "";
     }
   }
   /* v19 (Punkt 6): Zentrale Viewport-Rettung gegen den globalen
@@ -12261,8 +12277,16 @@
        ein Scroll-Offset wie in v31 ist strukturell ausgeschlossen.
        Die Klassenwechsel stehen
        bewusst hier zwischen Messen und Schreiben: Jeder Wechsel wird
-       durch das anschließende scrollHeight-Lesen synchron eingerechnet. */
-    if(startOverlay && !startOverlay.hidden && startSheet){
+       durch das anschließende scrollHeight-Lesen synchron eingerechnet.
+       v33 (Struktur-Fix): Die Eskalation läuft NUR noch während der
+       Pre-Show-Settle (menuSettleActive) – also solange das Blatt per
+       visibility:hidden noch ungezeichnet ist. Nach dem Sichtbarwerden
+       ist die Stufe eingefroren: Spätere fitLayout-Läufe (Resize,
+       ResizeObserver, Viewport-Events) schreiben nur noch die
+       CSS-Variablen und fassen die menu-tight-Klassen NIE mehr an.
+       Der Menü-Inhalt steht deshalb ab sofort VOR jedem showOverlay()
+       endgültig fest (alle Render-Pfade rendern vor dem Einblenden). */
+    if(startOverlay && !startOverlay.hidden && startSheet && menuSettleActive){
       var tightStage = 0;
       startOverlay.classList.remove("menu-tight-1", "menu-tight-2", "menu-tight-3");
       while(tightStage < 3 && startSheet.scrollHeight > startSheet.clientHeight + 1){
@@ -12309,39 +12333,39 @@
     fitQueued = true;
     requestAnimationFrame(function(){ fitQueued = false; fitLayout(); });
   }
-  /* v30 (Constantins Fund auf echtem iPhone, Build 1.0.0 (9)):
-     Settle-Kette fürs Hauptmenü. Der v29-Fix vermaß das Menü synchron
-     in showOverlay() – beim App-Start lief das aber VOR dem Intro
-     (Boot-Reihenfolge: toMenu() -> playIntro()), also genau in der
-     Phase, in der die iOS-WebView Viewport/Safe-Area noch nicht
-     stabil aufgelöst hat; nach dem Intro-Ende passierte gar keine
-     Vermessung mehr (endIntro() blendete nur das Intro aus, das Menü
-     lag die ganze Zeit fertig darunter). Dazu kommt: Die fitLayout-
-     Signatur enthält KEINEN Safe-Area-Wert und nicht die gesetzte
-     --app-height selbst – ein beim Boot falsch gespeicherter Zustand
-     kann sich für den Guard „unverändert" anfühlen und wird dann nie
-     korrigiert. Diese Kette vermisst deshalb beim Sichtbarwerden des
-     Menüs ERZWUNGEN neu (ohne Signatur-Guard): sofort synchron, dann
-     über die nächsten Frames (rAF) und noch einmal nach 700 ms, wenn
-     auch späte Viewport-/Inset-Settle-Schritte der WebView durch
-     sind. Alle Writes sind idempotent – bei korrektem Zustand ändert
-     die Kette nichts. Seit v31 misst fitLayout() dabei auch die
-     Inhalts-Höhe des Menü-Blatts (scrollHeight) und zieht bei
-     Überlauf die Kompakt-Stufen menu-tight-1..3 an – die Kette
-     deckt damit auch späte Inhalts-Änderungen (lange Karten-Texte,
-     Schriftmetrik) ab, nicht nur Viewport-Settle. */
-  var menuSettleTimer = null;
+  /* v33 (Struktur-Fix): Die Settle-Vermessung des Hauptmenüs läuft
+     jetzt VOLLSTÄNDIG VOR dem Sichtbarwerden – synchron in
+     showOverlay(), solange das Blatt per visibility:hidden noch
+     ungezeichnet ist. Historie: v30 führte eine Settle-KETTE ein
+     (sofort + 5 rAF-Frames + 700-ms-Timer, bis zu 7 erzwungene
+     fitLayout-Läufe NACH dem Einblenden), weil der v29-Fix das Menü
+     beim Boot in der instabilen Startphase der WebView vermaß und
+     nach dem Intro-Ende gar nicht mehr. Diese Kette wechselte aber
+     nach jedem Einblenden ~700 ms lang wiederholt die menu-tight-
+     Klassen und damit die font-size des Menü-Titels – auf dem echten
+     iPhone blieben danach die Titel-Glyphen ungezeichnet, obwohl
+     Layout und computed Styles perfekt waren (diag-Befund 24.12.:
+     Paint-Restzustand in iOS-WebKit; die nicht-scrollbare Seite hat
+     danach keinen Repaint-Anlass mehr). Jetzt gilt: fitLayout(true)
+     läuft synchron so oft, bis Stufe UND Signatur stabil sind
+     (Konvergenz-Lauf + Bestätigungs-Lauf, hart gedeckelt) – die
+     finale Stufe steht damit fest, BEVOR der erste Pixel des Menüs
+     gezeichnet wird. Während der Settle ist menuSettleActive gesetzt;
+     nur dann darf die Eskalation in fitLayout() Klassen anfassen.
+     Nach dem Sichtbarwerden ist die Stufe eingefroren. */
+  var menuSettleActive = false;
   function settleMenuLayout(){
-    fitSig = "";
-    fitLayout(true);
-    var frames = 0;
-    (function again(){
-      frames++;
-      if(frames > 5) return;
-      requestAnimationFrame(function(){ fitLayout(true); again(); });
-    })();
-    if(menuSettleTimer) clearTimeout(menuSettleTimer);
-    menuSettleTimer = setTimeout(function(){ menuSettleTimer = null; fitLayout(true); }, 700);
+    menuSettleActive = true;
+    try{
+      fitSig = "";
+      var prevStage = -1, prevSig = "", guard = 0;
+      while(guard++ < 8){
+        fitLayout(true);
+        if(menuTightStage === prevStage && fitSig === prevSig) break;
+        prevStage = menuTightStage; prevSig = fitSig;
+      }
+    }catch(e){}
+    menuSettleActive = false;
   }
   window.addEventListener("resize", queueFit);
   window.addEventListener("orientationchange", queueFit);
