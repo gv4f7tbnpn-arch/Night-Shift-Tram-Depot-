@@ -3918,6 +3918,17 @@
     max-height:calc(var(--app-height, 100dvh) - var(--tabbar-reserve, 80px)
                     - 124px - env(safe-area-inset-top, 0px));
   }
+  /* v28 (Fund 1): Das Wagen-Sheet darf bei Sheet-Schritten hoechstens
+     bis knapp UNTER die obere Tutorial-Karte wachsen (--tut-card-bottom
+     misst fitLayout live, inkl. Safe-Area). Vorher wuchs das Sheet
+     bis zur allgemeinen Maximalhoehe und seine oberste Stations-Zeile
+     (Waschanlage inkl. Start-Button) verschwand unter der Karte.
+     Der Rest scrollt im Sheet – das jeweilige Ziel bleibt per
+     scrollIntoView voll sichtbar. */
+  body.tut-sheet-step .panel{
+    max-height:calc(var(--app-height, 100dvh) - var(--tabbar-reserve, 80px)
+                    - var(--tut-card-bottom, 0px) - 30px);
+  }
   /* Toast: auch lange Meldungen bleiben im Bild und scrollen. */
   .toast{
     max-height:calc(var(--app-height, 100dvh) - var(--tabbar-reserve, 80px) - 140px);
@@ -7294,6 +7305,17 @@
   }
   /* Zielwerte: Nacht 1 leichter, später etwas strenger */
   function curTargets(){
+    /* v28 (Fund 3, Constantin: „Das Tutorial sollte sich immer gleich
+       abspielen"): Im Tutorial gelten FEST verdrahtete Demo-Ziele –
+       NICHT die karriereabhängigen Werte. Bisher lieferte diese
+       Funktion je nach CAREER.night andere Ziele (Nacht 1: 80/85/80,
+       Nacht 2–4: 85/90/85, ab Nacht 5: 88/92/88), darum zeigte
+       Schritt 3 im zweiten Durchlauf andere Zielwerte als im ersten
+       und der Demo-Wagen konnte komplett „fertig" wirken (Softlock:
+       keine orange Station, obwohl der Schritt-Text eine verlangt).
+       Die Demo-Ziele entsprechen exakt dem ersten Durchlauf. */
+    if(typeof tut !== "undefined" && tut && tut.demo)
+      return { clean:80, tech:85, interior:80 };
     if(S && S.theme === "boss") return { clean:90, tech:94, interior:90 };
     var n = CAREER.night;
     if(n <= 1) return { clean:80, tech:85, interior:80 };
@@ -12064,7 +12086,7 @@
     var sig = Math.round(h) + "|" + window.innerWidth + "|" +
       (document.body.classList.contains("sheet-open") ? (sigPanel ? sigPanel.offsetHeight : 0) : 0) + "|" +
       (sigStart && !sigStart.hidden && sigStartSheet ? sigStartSheet.offsetHeight : 0) + "|" +
-      (sigTut && !sigTut.hidden && !document.body.classList.contains("tut-sheet-step") ? sigTut.offsetHeight : 0) + "|" +
+      (sigTut && !sigTut.hidden ? sigTut.offsetHeight : 0) + "|" +
       (sigScene ? sigScene.clientWidth + "x" + sigScene.clientHeight : "");
     if(sig === fitSig) return;
     fitSig = sig;
@@ -12084,14 +12106,24 @@
     var tutCard = sigTut;
     var tutH = (tutCard && !tutCard.hidden && !document.body.classList.contains("tut-sheet-step"))
       ? tutCard.offsetHeight : 0;
+    /* v28 (Fund 1): Bei Sheet-Schritten sitzt die Tutorial-Karte OBEN;
+       ihre Unterkante wird gemessen, damit das Wagen-Sheet unten
+       hoechstens bis knapp unter die Karte wachsen darf (CSS nutzt
+       --tut-card-bottom). Bisher begrenzte nichts die Sheet-Hoehe
+       gegen die obere Karte – auf dem iPhone (Safe-Area schiebt die
+       Karte weiter runter) rutschte die oberste Stations-Zeile inkl.
+       Start-Button unter die Karte und war kaum zu sehen/tippen. */
+    var tutCardBottom = (tutCard && !tutCard.hidden)
+      ? Math.round(tutCard.getBoundingClientRect().bottom) : 0;
     var scene = sigScene;
     if(!scene) return;
     var rect = scene.getBoundingClientRect();
     /* Ab hier nur noch schreiben. */
     var varsChanged = !fitLayout._applied ||
       fitLayout._applied.appH !== Math.round(h) || fitLayout._applied.sheetH !== sheetH ||
-      fitLayout._applied.startH !== startH || fitLayout._applied.tutH !== tutH;
-    fitLayout._applied = { appH: Math.round(h), sheetH: sheetH, startH: startH, tutH: tutH };
+      fitLayout._applied.startH !== startH || fitLayout._applied.tutH !== tutH ||
+      fitLayout._applied.tutCardBottom !== tutCardBottom;
+    fitLayout._applied = { appH: Math.round(h), sheetH: sheetH, startH: startH, tutH: tutH, tutCardBottom: tutCardBottom };
     if(h > 0) document.documentElement.style.setProperty("--app-height", Math.round(h) + "px");
     /* HUD-Höhe für die sticky Ruf-/Bonus-Leiste darunter, damit
        sie nie unter der HUD verschwindet (Bonus-Multiplikator). */
@@ -12103,6 +12135,7 @@
        hinter dem Blatt zu verschwinden. */
     document.body.style.setProperty("--start-h", startH + "px");
     document.body.style.setProperty("--tut-h", tutH + "px");
+    document.body.style.setProperty("--tut-card-bottom", tutCardBottom + "px");
     /* Nur wenn sich eine Hoehen-Variable wirklich geaendert hat, kann
        das Rechteck von oben veraltet sein – dann (und nur dann) einmal
        frisch messen statt bei jedem Aufruf doppelt zu rechnen. */
@@ -13230,6 +13263,13 @@
     }
     return null;
   }
+  /* v28 (Fund 3): FEST verdrahtete Demo-Werte des geführten Wagens –
+     exakt der Zustand des ersten Durchlaufs: Waschanlage offen
+     (45 von Ziel 80, orange), Werkstatt (85/85) und Innenreinigung
+     (80/80) fertig. Diese Werte werden bei JEDEM Tutorial-Start und
+     JEDEM Betreten eines geführten Schritts identisch hergestellt –
+     unabhängig von Save, Nacht und Durchlauf-Nummer. */
+  var TUT_DEMO_OPEN = { clean:45, tech:85, interior:80 };
   /* Bereitet den Demo-Wagen vor: ein echter, abgestellter Wagen der
      laufenden Nacht. Zwei seiner drei Werte werden auf ihr Ziel
      gesetzt, der dritte bleibt klar darunter – so zeigt genau EINE
@@ -13249,6 +13289,18 @@
       }
     }
     if(!g){ tut.guidedId = null; tut.guidedMetric = null; return; }
+    if(tut.demo){
+      /* v28: Im Tutorial KEINE Ableitung aus den Wagen-Werten (der
+         „niedrigste Wert" eines echten Wagens variiert) – immer
+         derselbe offene Wert (Sauberkeit/Waschanlage), immer
+         dieselben festen Zahlen wie im ersten Durchlauf. */
+      g.clean = TUT_DEMO_OPEN.clean;
+      g.tech = TUT_DEMO_OPEN.tech;
+      g.interior = TUT_DEMO_OPEN.interior;
+      g.deadline = Math.max(g.deadline, Math.min(480, S.time + 150));
+      tut.guidedId = g.id; tut.guidedMetric = "clean";
+      return;
+    }
     var tg = curTargets();
     var keys = ["clean","tech","interior"];
     var low = keys[0];
@@ -13318,7 +13370,13 @@
       target:function(){ return $("selActions"); } },
     { title:"Drei Werte, drei Ziele", demo:"values",
       text:"Jeder Wagen hat drei Werte: <b>Sauberkeit</b>, <b>Technik</b> und <b>Innenraum</b>. Sie gehen von 0 bis 100. Die Waschanlage füllt Sauberkeit auf. Die Werkstatt füllt Technik auf. Die Innenreinigung füllt den Innenraum. Der Strich im Balken zeigt das Ziel. Grün heißt: bereit.",
-      target:function(){ return document.querySelector(".info-meters"); } },
+      /* v28 (Fund 1, Alle-Schritte-Prüfung): Ziel sind die Stations-
+         Zeilen im Wagen-Blatt – dort stehen Balken, Ziel-Strich und
+         Werte sichtbar. Das alte Ziel (.info-meters in der Infoleiste)
+         ist im aktuellen Handy-Layout per CSS komplett ausgeblendet
+         (display:none !important) – die Markierung sass auf einem
+         unsichtbaren 0×0-Element und der Spieler sah gar kein Ziel. */
+      target:function(){ return $("selActions"); } },
     { title:"Nacht-Budget", demo:"budget",
       text:"Das <b>Nacht-Budget (€)</b> ist das Geld für diese eine Nacht. Damit bezahlst du Stationen und Events. Verdient wird es durch Ausfahrten. Es darf bis −€ 300 ins Minus gehen (Kredit).",
       target:function(){ return $("hudMoneyStat"); } },
@@ -13336,7 +13394,15 @@
       target:function(){ return $("scene"); } },
     { title:"Noten, Sterne, Level", demo:"grade",
       text:"Am Schichtende gibt es eine <b>Note</b>. S ist die beste Note. Danach kommen A, B, C und D. Pro Nacht gibt es bis zu 3 <b>★ Sterne</b>. Sterne schalten neue Depots frei. <b>EP</b> sind Punkte für dein Level. Alles klar? Dann los!",
-      target:function(){ return $("worldsCard"); } }
+      /* v28 (Fund 1, Alle-Schritte-Prüfung): Ziel ist die kompakte
+         Kopfzeile der Welten-Karte (Titel + Sterne-Stand). Die ganze
+         Karte ist ~1.275 px hoch – höher als der Platz über der
+         Tutorial-Karte; ihre Mitte lag zwangsläufig UNTER der Karte.
+         Die Kopfzeile passt komplett in den freien Bereich. */
+      target:function(){
+        var wc = $("worldsCard");
+        return (wc && wc.querySelector(".progress-head")) || wc;
+      } }
   ];
   /* v23 (Punkt 7): Demo-Visuals für die Schritte 8–14 – dieselbe
      visuelle Führung wie bei den Schritten 1–7 (animierte Mini-Szene
@@ -13438,6 +13504,17 @@
          Übungs-Fundstück nicht mehr da, gilt der Schritt als
          erledigt – „Weiter" bleibt offen (Erledigt-Erkennung). */
       if(tut._demoPresented && !tut.demoLostDone && !tutDemoLostEl()) tut.demoLostDone = true;
+      return;
+    }
+    if(idx === 9){
+      /* v28: Werte-Schritt (Ziel = Stations-Zeilen im Wagen-Blatt) –
+         es muss ein Wagen gewaehlt sein, sonst zeigt das Blatt nur
+         „Kein Wagen gewählt" statt der Balken/Ziele. */
+      var sel9 = selected();
+      if(!sel9 || sel9.leaving){
+        var t9 = tutGuidedTram() || (S.trams || []).filter(function(t){ return !t.leaving; })[0];
+        if(t9 && S.selectedId !== t9.id){ S.selectedId = t9.id; renderAll(); }
+      }
       return;
     }
     if(idx < 1 || idx > 6) return;
@@ -13583,9 +13660,19 @@
     showTab(panel ? panel.getAttribute("data-panel") : "depot");
     if(el){
       el.classList.add("tut-highlight");
+      /* v28 (Fund 1): Ziele IM Wagen-Sheet werden NICHT per
+         tutNudgeAboveCard behandelt – der Nudge scrollt den
+         Container so, dass das Ziel ÜBER die Karte rückt; bei
+         Sheet-Schritten liegt die Karte aber OBEN und der sichtbare
+         Sheet-Bereich UNTER ihr (Höhen-Kappung per CSS). Der Nudge
+         scrollte das Sheet ans Ende und schob das Ziel aus dem
+         sichtbaren Bereich/unter die Karte. Hier gilt: Karte oben,
+         Sheet darunter gekappt, normales scrollIntoView ins
+         sichtbare Sheet-Fenster. */
+      var inSheet = !!(el.closest && el.closest("#selCard"));
       setTimeout(function(){
         el.scrollIntoView({ behavior:"smooth", block:"center" });
-        setTimeout(function(){ tutNudgeAboveCard(el); }, 380);
+        if(!inSheet) setTimeout(function(){ tutNudgeAboveCard(el); }, 380);
       }, 60);
       /* v25 (Kontrollrunden-Fund): Später Abgleich im Ruhezustand –
          der Smooth-Scroll kann den ersten Nudge (380 ms) noch
@@ -13598,7 +13685,7 @@
       var stepAtShow = tut.step;
       setTimeout(function(){
         if(!tut.active || tut.step !== stepAtShow) return;
-        tutNudgeAboveCard(el);
+        if(!inSheet) tutNudgeAboveCard(el);
         tutLockUpdate();
       }, 1050);
     }
@@ -13624,16 +13711,21 @@
     while(S.spawnIdx < S.spawnTimes.length && S.spawnTimes[S.spawnIdx] === 0){
       spawnTram(); S.spawnIdx++;
     }
-    var tg = curTargets();
+    /* v28 (Fund 3): Werte FIX aus den Demo-Konstanten – nicht mehr
+       aus curTargets() des echten Spielstands (die variierten mit
+       CAREER.night und liessen den Demo-Wagen im 2. Durchlauf
+       komplett fertig aussehen). Erster Wagen: Waschanlage offen
+       (45/80), Rest fertig; alle übrigen Wagen exakt auf den
+       Demo-Zielen (80/85/80) = bereit. */
     S.trams.forEach(function(t, i){
       if(i === 0){
-        t.clean = 45;
-        t.tech = tg.tech;
-        t.interior = tg.interior;
+        t.clean = TUT_DEMO_OPEN.clean;
+        t.tech = TUT_DEMO_OPEN.tech;
+        t.interior = TUT_DEMO_OPEN.interior;
       }else{
-        t.clean = tg.clean;
-        t.tech = tg.tech;
-        t.interior = tg.interior;
+        t.clean = 80;
+        t.tech = 85;
+        t.interior = 80;
       }
       t.inspected = false;
     });
@@ -13849,6 +13941,25 @@
     }
     var x1 = Math.max(0, r.left - pad), x2 = Math.min(W, r.right + pad);
     var y1 = Math.max(0, r.top - pad), y2 = Math.min(H, r.bottom + pad);
+    /* v28 (Fund 2): Ziele IN der Szene (Wagen, Zone, Szene selbst) –
+       das Loch wird nach oben bis über HUD + Ruf-Leiste erweitert.
+       Bisher endete der obere Dimmer-Streifen exakt an der Szenen-
+       Oberkante; die direkt darüberliegende Ruf-Leiste lag damit in
+       der Dimmer-Zone und wirkte auf dem iPhone halb abgeschnitten
+       (Dimmer-Kante mitten durch die Leiste, Schritt 15 „Events").
+       Jetzt gilt: HUD + Ruf-Leiste sind bei Szenen-Schritten VOLL
+       sichtbar (nicht halb, nicht verdeckt) – bedienbar bleiben sie
+       nicht, der Klick-Guard faengt fremde Buttons im Loch weiter ab.
+       Bei anderen Zielen (z. B. Ruf-Leiste selbst, Sheet) bleibt das
+       Loch wie bisher exakt ums Ziel. */
+    var sceneEl = $("scene");
+    if(sceneEl && (el === sceneEl || sceneEl.contains(el))){
+      var hudEl = document.querySelector(".hud");
+      var repEl = $("repBar");
+      if(hudEl) y1 = Math.min(y1, Math.max(0, hudEl.getBoundingClientRect().top - pad));
+      if(repEl && !repEl.hidden) y1 = Math.min(y1, Math.max(0, repEl.getBoundingClientRect().top - pad));
+      x1 = 0; x2 = W; /* Kopfbereich ist volle Breite */
+    }
     setStrip(0, 0, 0, W, y1);            /* oben */
     setStrip(1, 0, y2, W, H - y2);       /* unten */
     setStrip(2, 0, y1, x1, y2 - y1);     /* links */
@@ -15205,7 +15316,19 @@
     if(tut.step > 0){ tut.step--; tut._dir = -1; tutShow(); }
   });
   $("tutSkip").addEventListener("click", function(){ tutEnd(false); });
-  $("tutRepeat").addEventListener("click", function(){ tut.step = 0; tut._dir = 1; tutInspPhase = null; tut.demoLostDone = false; tut._demoPresented = false; closeSheet(); tutPrepareGuided(); tutShow(); });
+  $("tutRepeat").addEventListener("click", function(){
+    tut.step = 0; tut._dir = 1; tutInspPhase = null; tut.demoLostDone = false; tut._demoPresented = false;
+    closeSheet();
+    /* v28 (Fund 3): „Nochmal" baut die Demo komplett NEU auf –
+       bisher lief der Neustart auf dem verbrauchten Demo-Zustand
+       weiter (geführter Wagen schon ausgefahren, Ersatz-Wagen mit
+       Zufalls-/Fertig-Werten), sodass Schritt 3 beim zweiten
+       Durchlauf keine orange Station mehr zeigen konnte (Softlock).
+       Der echte Spielstand bleibt im Schnappschuss (tut.stash)
+       unangetastet; nur der Demo-Zustand wird ersetzt. */
+    if(tut.demo){ tut.guidedId = null; tut.guidedMetric = null; tutBuildDemo(); }
+    tutPrepareGuided(); tutShow(); renderAll();
+  });
   document.querySelectorAll("[data-copy]").forEach(function(b){
     b.addEventListener("click", function(){
       var el = $(b.getAttribute("data-copy"));
