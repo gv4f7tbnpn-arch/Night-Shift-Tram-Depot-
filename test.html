@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>Testseiten – Warum fehlt der Menü-Titel?</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#070d1d; color:#eef2ff; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+        padding:calc(22px + env(safe-area-inset-top,0px)) 18px calc(26px + env(safe-area-inset-bottom,0px)); }
+  h1{ font-size:24px; line-height:1.25; margin:0 0 8px; }
+  p.lead{ color:#c6d4f2; font-size:15.5px; line-height:1.5; margin:0 0 22px; }
+  a.test{ display:block; text-decoration:none; color:#eef2ff; background:#101c3a; border:1px solid #33497e;
+          border-radius:16px; padding:16px 16px 14px; margin:0 0 14px; }
+  a.test:active{ background:#16264e; }
+  a.test .letter{ display:inline-block; background:#ffb020; color:#14100a; font-weight:900; font-size:22px;
+                  border-radius:9px; padding:1px 12px 3px; margin-bottom:9px; }
+  a.test .name{ display:block; font-weight:800; font-size:17px; margin-bottom:5px; }
+  a.test .desc{ display:block; color:#c6d4f2; font-size:14.5px; line-height:1.45; }
+  p.note{ color:#8fa3cc; font-size:13px; line-height:1.5; margin:20px 0 0; }
+</style>
+</head>
+<body>
+<h1>Warum fehlt der Menü-Titel?</h1>
+<p class="lead">Vier Testseiten, ein Ziel: herausfinden, warum der Titel „Night Shift: Tram Depot“
+auf dem iPhone nicht gezeichnet wird. Bitte jede Seite öffnen, ein paar Sekunden warten
+(das Menü muss stehen) und einen Screenshot machen – der große Buchstabe oben links
+zeigt, welche Variante es ist.</p>
+
+<a class="test" href="test-a.html">
+  <span class="letter">A</span>
+  <span class="name">Minimal-Gerüst, nur Titel-Regeln</span>
+  <span class="desc">Nur Overlay, Blatt, SVG-Titel, Tagline und ein Button – mit ausschließlich den
+  CSS-Regeln der v34, die genau diese Elemente betreffen. Prüft, ob die nackte Struktur den Titel malt.</span>
+</a>
+
+<a class="test" href="test-b.html">
+  <span class="letter">B</span>
+  <span class="name">Minimal-Gerüst, volles CSS</span>
+  <span class="desc">Dasselbe Minimal-Gerüst wie A, aber mit dem kompletten, unveränderten CSS der v34.
+  Prüft, ob eine andere Regel aus dem vollen Stylesheet den Titel unterdrückt.</span>
+</a>
+
+<a class="test" href="test-c.html">
+  <span class="letter">C</span>
+  <span class="name">Volle v34 ohne Intro</span>
+  <span class="desc">Die volle v34, aber das Intro ist komplett entfernt: kein #introOverlay im DOM,
+  das Menü ist beim Laden sofort offen, frischer Spielstand. Prüft, ob der Intro-/Boot-Ablauf den Titel kostet.</span>
+</a>
+
+<a class="test" href="test-d.html">
+  <span class="letter">D</span>
+  <span class="name">Wie C, Menü direkt unter dem body</span>
+  <span class="desc">Wie C, aber das Menü-Overlay (#startOverlay) hängt direkt unter dem body statt
+  tief in der Spiel-Szene. Prüft, ob ein Vorfahre in der Szene den Titel unterdrückt.</span>
+</a>
+
+<p class="note">Hinweis: C und D starten mit frischem Spielstand – der lokale Spielstand
+dieser Web-Demo wird dabei zurückgesetzt.</p>
+</body>
+</html>

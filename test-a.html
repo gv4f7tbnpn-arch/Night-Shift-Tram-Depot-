@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0a0f1e" />
+<title>Test A – Minimal-Gerüst · Night Shift: Tram Depot</title>
+<style>
+/* TEST A (Bisektion): NUR die echten Regeln der v34, die auf die Elemente
+   dieser Seite wirken koennen (html/body, .overlay, .sheet, h1, .title-svg,
+   .vh, .start-line, .btn) – maschinell aus dem v34-Stylesheet extrahiert,
+   Wortlaut unveraendert. KEINE @font-face-Regeln (der Titel ist ein SVG;
+   Tagline/Button nutzen die Fallback-Schriften der echten font-family-Kette). */
+* { box-sizing: border-box; }
+:root{
+    --bg:#0a0f1e; --bg2:#0e1628; --panel:#121c33; --panel2:#16223d;
+    --line:#26355a; --ink:#eef2ff; --muted:#9fb0d4; --dim:#6f81a8;
+    --red:#e8262f; --red2:#ff4b52; --amber:#ffb020; --orange:#ff8c1a; --green:#2fd67a;
+    --teal:#22c3d6; --violet:#9a7bff;
+    --radius:16px;
+  }
+html{ scroll-behavior:smooth; }
+html, body{ touch-action:pan-y; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html, body{ overscroll-behavior:none; }
+body{
+    overflow-x:clip;
+    -webkit-touch-callout:none;
+    -webkit-user-select:none; user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+img, svg{ -webkit-user-drag:none; }
+body{
+    margin:0; background:
+      radial-gradient(1100px 500px at 80% -10%, #1b2c55 0%, transparent 60%),
+      radial-gradient(900px 480px at 0% 0%, #14264a 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+button{ font-family:inherit; cursor:pointer; min-height:2.25rem; }
+.btn{
+    background:#1b2a4d; color:var(--ink); border:1px solid var(--line);
+    border-radius:10px; padding:8px 14px; font-weight:700; font-size:14px;
+    transition:background .15s, transform .1s;
+  }
+.btn:hover{ background:#243763; }
+.btn.primary{ background:var(--red); border-color:#ff6b71; color:#fff; }
+.btn.primary:hover{ background:var(--red2); }
+@media (max-width:640px){
+.sheet{ padding:18px 16px 16px; }
+.sheet p{ font-size:14px; }
+}
+.overlay{
+    position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(5,9,20,.78); backdrop-filter:blur(3px); padding:18px;
+  }
+.overlay, .shop-overlay, .settings-sheet, .sheet, .panel{ overscroll-behavior:contain; }
+.sheet{
+    max-width:560px; width:100%; max-height:100%; overflow:auto;
+    background:linear-gradient(180deg,#18264a,#101b36); border:1px solid #33497e;
+    border-radius:20px; padding:26px 26px 22px; box-shadow:0 30px 70px rgba(0,0,0,.6);
+  }
+.sheet h1{ margin:6px 0 8px; font-size:clamp(28px,5.4vw,42px); font-weight:900; line-height:1.05; letter-spacing:-.01em; }
+.sheet p{ color:#c6d4f2; line-height:1.55; font-size:15.5px; margin:8px 0; font-weight:500; }
+button{ touch-action:pan-y; -webkit-tap-highlight-color:transparent; }
+.btn:disabled{ opacity:.45; cursor:not-allowed; }
+body{ padding-bottom:calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+@media (max-width:640px){
+.sheet{ padding:18px 16px 14px; }
+.sheet h1{ font-size:30px; }
+.sheet p{ font-size:14px; margin:6px 0; }
+}
+body{ padding-bottom:calc(74px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+body{
+    --bottom-inset:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    --tabbar-reserve:calc(80px + var(--bottom-inset));
+    padding-bottom:var(--tabbar-reserve);
+  }
+@media (max-width:640px){
+.sheet{ padding:14px 14px 12px; }
+.sheet p{ font-size:13.5px; line-height:1.42; margin:5px 0; }
+}
+:root{
+    --ease-drive:cubic-bezier(.42,.02,.16,1);
+    --ease-spring:cubic-bezier(.22,1.38,.36,1);
+    --ease-soft:cubic-bezier(.22,.75,.24,1);
+  }
+.btn, .action, .chip, .tab, .choice-btn, .toggle, .sheet-close, .tut-skip{
+    transition:background-color .28s var(--ease-soft), border-color .28s var(--ease-soft),
+      color .28s, box-shadow .38s var(--ease-soft), transform .34s var(--ease-spring),
+      opacity .28s;
+  }
+.overlay:not([hidden]) .sheet{ animation:sheetPop .5s var(--ease-spring) both; }
+@media (prefers-reduced-motion: reduce){
+.scene::before, .track::after, .tram-body, .tram-shadow, .bogie, .wheel,
+    .pantograph, .panto-spark, .glass-sweep, .passengers, .dest-text,
+    .head-glow, .zone.busy, .people *, .fx *, .fx-front *,
+    .tab-panel:not([hidden]), body.sheet-open .panel,
+    .overlay:not([hidden]) .sheet,
+    .shop-overlay:not([hidden]) .shop-sheet,
+    .settings-overlay:not([hidden]) .settings-sheet,
+    .purchase-overlay:not([hidden]) .purchase-sheet,
+    .toast:not([hidden]), .tut-card:not([hidden]), .effect-chip{
+      animation:none !important;
+    }
+.tram, .tram .ring, .tram .pill, .door-leaf, .zone, .zone .zlabel,
+    .btn, .action, .chip, .tab, .choice-btn, .toggle, .sheet-close,
+    .clean-row, .product, .card, .barrier-arm, .lift-arm{
+      transition:none !important;
+    }
+}
+html{ -webkit-text-size-adjust:100%; }
+body{ -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; }
+.btn, .action, .tab, .chip, .toggle, .lang-switch button{
+    transition:background-color .18s ease, border-color .18s ease, color .18s ease,
+               transform .16s cubic-bezier(.2,.9,.3,1.4), box-shadow .2s ease;
+  }
+.card, .sheet, .shop-sheet, .settings-sheet{
+    border-color:rgba(120,150,220,.22);
+    box-shadow:0 10px 30px rgba(0,0,0,.32);
+  }
+.sheet, .shop-sheet, .settings-sheet{ border-radius:24px; }
+.overlay:not([hidden]) .sheet,
+  .settings-overlay:not([hidden]) .settings-sheet,
+  .shop-overlay:not([hidden]) .shop-sheet{ animation:sheetIn .34s cubic-bezier(.2,.9,.3,1.15) both; }
+#btnStart{ box-shadow:0 10px 26px rgba(232,38,47,.35); }
+@media (prefers-reduced-motion: reduce){
+.tab-panel:not([hidden]), .overlay:not([hidden]) .sheet,
+    .settings-overlay:not([hidden]) .settings-sheet,
+    .shop-overlay:not([hidden]) .shop-sheet{ animation:none !important; }
+.btn, .action, .tab, .chip{ transition:none !important; }
+}
+@media (min-width:700px) and (max-width:1100px) and (orientation:portrait){
+body{ --tabbar-reserve:calc(90px + var(--bottom-inset, 0px)); }
+.sheet{ max-width:640px; }
+}
+#startOverlay{
+    position:fixed; inset:0; z-index:85;
+    display:flex; align-items:flex-end; justify-content:center;
+    padding:0;
+    background:
+      radial-gradient(90% 42% at 50% 110%, rgba(255,176,32,.13), transparent 62%),
+      radial-gradient(125% 55% at 50% -8%, rgba(70,110,200,.30), transparent 60%),
+      linear-gradient(180deg, #0a1329 0%, #0b1731 48%, #070d1d 100%);
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+    overflow:hidden;
+    /* Fester Screen: Touch-Gesten scrollen/zoomen nicht (v27);
+       das Blatt selbst darf bei Überlauf innen scrollen (s. u.). */
+    touch-action:none; overscroll-behavior:none;
+  }
+#startOverlay::before{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:36%;
+    background:repeating-linear-gradient(180deg,
+      rgba(150,175,230,.15) 0 2px, transparent 2px 34px);
+    -webkit-mask-image:linear-gradient(180deg, transparent, #000 34%);
+            mask-image:linear-gradient(180deg, transparent, #000 34%);
+    pointer-events:none;
+  }
+#startOverlay::after{
+    content:""; position:absolute; top:4%; right:4%; width:48px; height:48px;
+    border-radius:50%; opacity:.45; pointer-events:none;
+    background:radial-gradient(circle at 42% 38%, #fff8e2, #ffe1a0 52%, rgba(255,209,120,0) 72%);
+  }
+#startOverlay .sheet{
+    position:relative; z-index:1;
+    width:min(600px, 100%); max-width:600px; height:100%; max-height:none;
+    margin:0 auto;
+    /* v32: KEIN Scroll-Container mehr. v31 (overflow-y:auto) machte
+       das Blatt scrollbar – auf dem echten iPhone (Safari UND
+       TestFlight) setzte die WebView nach dem Anzeigen einen
+       variablen Scroll-Offset (Scroll-Anchoring auf die Geometrie-
+       Wechsel der Settle-/Eskalations-Kette bei unten verankerter
+       Flex-Spalte), der den Titel über die obere Blattkante schob
+       und dort festsaß (für den Nutzer nicht zurückscrollbar).
+       Jetzt gilt wieder: overflow:hidden + der Inhalt passt per
+       Konstruktion (Inhalts-Messung + menu-tight-Eskalation in
+       fitLayout, per Test erzwungen: scrollHeight == clientHeight).
+       Ohne Scroll-Container ist ein Offset strukturell unmöglich.
+       Auch die Einblend-Animation (menuIn: opacity/transform) ist
+       entfernt – das Blatt erscheint ohne jeden Animations-/
+       Transform-Zustand, der Sichtbarkeit beeinflussen könnte. */
+    overflow:hidden; overscroll-behavior:contain;
+    touch-action:none;
+    background:transparent; border:none; border-radius:0; box-shadow:none;
+    display:flex; flex-direction:column; align-items:stretch; text-align:center;
+    padding:calc(30px + env(safe-area-inset-top, 0px)) 22px
+            calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+#startOverlay .sheet h1{
+    white-space:normal; text-align:center;
+    font-size:clamp(36px, 9.5vw, 54px); line-height:1.05; margin:4px 0 10px;
+    /* v34: Der Titel wird NICHT mehr als Font-Text gezeichnet,
+       sondern als Inline-SVG mit Glyphen-Pfaden der echten
+       Archivo-900 (siehe Markup). Grund: Auf dem echten iPhone
+       zeichnete iOS-WebKit die Titel-Glyphen trotz perfekter
+       Layout-/Paint-Werte nicht (v29-v33); die SVG-Pfade entfernen
+       den Font-Paint-Mechanismus am Titel endgültig. font-size
+       steuert weiter die Größe (das SVG skaliert in em mit), die
+       Kompakt-Stufen wirken unverändert. Der eigentliche Text
+       steht visuell versteckt im .vh-Span (Semantik/Barrierefreiheit). */
+    color:#ffffff;
+  }
+#startOverlay .sheet h1 .title-svg{
+    display:block; height:2.1em; width:auto; margin:0 auto;
+  }
+#startOverlay .sheet h1 .vh{
+    position:absolute; width:1px; height:1px; margin:-1px;
+    padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+  }
+#startOverlay .start-line{
+    font-size:16.5px; font-weight:700; color:#c6d4f2;
+    text-align:center; margin:0 0 20px;
+  }
+#startOverlay #btnStart{
+    grid-column:1 / -1; min-height:66px; padding:14px;
+    font-size:21px; font-weight:900; border-radius:16px; letter-spacing:.01em;
+    box-shadow:0 14px 34px rgba(232,38,47,.38), inset 0 1px 0 rgba(255,255,255,.28);
+  }
+@media (max-width:640px){
+#startOverlay .sheet p{ font-size:13px; line-height:1.38; }
+}
+@media (max-height:900px){
+#startOverlay .sheet{
+      padding-top:calc(18px + env(safe-area-inset-top, 0px));
+      /* v27 (Fix 1): KEIN overflow-y:auto mehr. Die Stufe schafft
+         jetzt so viel echte Luft (kleinerer Titel, kleineres Emblem,
+         engerer Rhythmus), dass der Inhalt auch MIT Geräte-Safe-Areas
+         (iPhone 15 Pro: oben 59 pt, unten 34 pt) sicher in die
+         Blatthöhe passt – gemessen per Test-Rig an 844/852/874 pt
+         inkl. simulierter Safe-Areas. Das Blatt bleibt damit
+         strukturell unbeweglich (Basis-Regel overflow:hidden):
+         Es kann nicht mehr verschoben stehen bleiben und beim
+         Öffnen als versetztes „Geisterbild" erscheinen. */
+    }
+#startOverlay .sheet h1{ font-size:clamp(30px, 8.6vw, 46px); margin:2px 0 6px; }
+#startOverlay .start-line{ margin-bottom:10px; }
+}
+@media (max-height:700px){
+#startOverlay .sheet{
+      padding-top:calc(14px + env(safe-area-inset-top, 0px));
+      padding-bottom:calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+#startOverlay .sheet h1{ font-size:clamp(29px, 7.5vw, 40px); margin-bottom:6px; }
+#startOverlay .start-line{ font-size:15px; margin-bottom:12px; }
+#startOverlay #btnStart{ min-height:56px; font-size:19px; }
+}
+@media (max-height:600px){
+#startOverlay .sheet h1{ font-size:26px; }
+#startOverlay .start-line{ display:none; }
+}
+body.menu-open{ overflow:hidden; }
+@keyframes sheetPop{
+    0%{ opacity:0; transform:translateY(24px) scale(.965); }
+    62%{ opacity:1; transform:translateY(-3px) scale(1.006); }
+    100%{ opacity:1; transform:translateY(0) scale(1); }
+  }
+@keyframes sheetIn{ from{ opacity:0; transform:translateY(16px) scale(.985); } to{ opacity:1; transform:none; } }
+</style>
+</head>
+<body class="menu-open">
+<div aria-hidden="true" style="position:fixed;top:8px;left:8px;z-index:99999;background:#ffb020;color:#14100a;font:900 30px/1.2 system-ui,-apple-system,sans-serif;padding:1px 13px 3px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.55);pointer-events:none;">A</div>
+<div class="overlay" id="startOverlay">
+  <div class="sheet">
+    <h1><svg class="title-svg" viewBox="0 0 5976 2100" aria-hidden="true" focusable="false"><path fill="#ffffff" d="M180.5 859V171H368.5L582.5 418Q591.5 428 606.5 447.0Q621.5 466 637.0 485.5Q652.5 505 660.5 517L665.5 515Q664.5 487 664.5 459.5Q664.5 432 664.5 418V171H865.5V859H678.5L437.5 584Q420.5 564 408.5 547.5Q396.5 531 385.5 516L380.5 518Q381.5 537 381.5 556.0Q381.5 575 381.5 584V859Z M979.5 269V134H1178.5V269ZM979.5 859V331H1178.5V859Z M1361.5 1069Q1325.5 1069 1295.0 1052.0Q1264.5 1035 1246.5 1005.5Q1228.5 976 1228.5 940Q1228.5 899 1254.0 868.0Q1279.5 837 1312.5 822Q1288.5 805 1274.5 781.0Q1260.5 757 1260.5 729Q1260.5 689 1290.0 657.5Q1319.5 626 1361.5 616Q1325.5 593 1301.0 560.5Q1276.5 528 1276.5 490Q1276.5 424 1313.5 387.0Q1350.5 350 1412.5 334.5Q1474.5 319 1548.5 319Q1578.5 319 1599.0 320.5Q1619.5 322 1635.5 325Q1679.5 298 1696.5 272.0Q1713.5 246 1713.5 232H1877.5Q1877.5 275 1863.0 303.0Q1848.5 331 1821.0 348.0Q1793.5 365 1755.5 375Q1784.5 397 1801.0 426.5Q1817.5 456 1817.5 489Q1817.5 548 1786.5 585.5Q1755.5 623 1705.0 641.0Q1654.5 659 1595.5 659H1519.5Q1485.5 659 1471.0 667.0Q1456.5 675 1456.5 688Q1456.5 701 1469.0 710.0Q1481.5 719 1519.5 719H1699.5Q1791.5 719 1834.5 766.5Q1877.5 814 1877.5 888Q1877.5 944 1846.5 984.5Q1815.5 1025 1765.0 1047.0Q1714.5 1069 1655.5 1069ZM1469.5 958H1625.5Q1640.5 958 1652.5 952.0Q1664.5 946 1671.5 934.5Q1678.5 923 1678.5 908Q1678.5 885 1663.0 872.0Q1647.5 859 1625.5 859H1469.5Q1447.5 859 1432.5 871.5Q1417.5 884 1417.5 907Q1417.5 930 1432.5 944.0Q1447.5 958 1469.5 958ZM1546.5 555Q1581.5 555 1602.5 539.0Q1623.5 523 1623.5 489Q1623.5 455 1602.5 439.0Q1581.5 423 1546.5 423Q1515.5 423 1493.5 439.0Q1471.5 455 1471.5 489Q1471.5 511 1480.5 526.0Q1489.5 541 1506.5 548.0Q1523.5 555 1546.5 555Z M1924.5 859V134H2123.5V386H2130.5Q2147.5 364 2173.5 349.5Q2199.5 335 2229.5 327.0Q2259.5 319 2288.5 319Q2351.5 319 2392.0 342.5Q2432.5 366 2452.5 410.0Q2472.5 454 2472.5 517V859H2273.5V541Q2273.5 524 2269.0 510.5Q2264.5 497 2256.5 487.0Q2248.5 477 2236.0 471.5Q2223.5 466 2206.5 466Q2181.5 466 2163.0 477.5Q2144.5 489 2134.0 507.5Q2123.5 526 2123.5 549V859Z M2795.5 871Q2741.5 871 2700.0 858.5Q2658.5 846 2635.5 815.0Q2612.5 784 2612.5 730V466H2538.5V331H2620.5L2663.5 171H2811.5V331H2923.5V466H2811.5V667Q2811.5 701 2822.5 718.5Q2833.5 736 2867.5 736H2923.5V853Q2907.5 858 2884.0 862.5Q2860.5 867 2837.0 869.0Q2813.5 871 2795.5 871Z M3478.5 871Q3407.5 871 3346.0 860.5Q3284.5 850 3238.0 824.5Q3191.5 799 3165.0 753.5Q3138.5 708 3138.5 639Q3138.5 637 3138.5 633.5Q3138.5 630 3139.5 626H3348.5Q3347.5 630 3347.5 633.5Q3347.5 637 3347.5 640Q3347.5 670 3361.5 686.0Q3375.5 702 3401.0 707.5Q3426.5 713 3458.5 713Q3470.5 713 3484.0 712.5Q3497.5 712 3510.0 709.5Q3522.5 707 3533.0 702.0Q3543.5 697 3549.5 688.5Q3555.5 680 3555.5 667Q3555.5 648 3538.5 637.0Q3521.5 626 3492.5 618.0Q3463.5 610 3427.5 603.0Q3391.5 596 3352.5 586.5Q3313.5 577 3277.5 562.0Q3241.5 547 3212.5 523.5Q3183.5 500 3166.5 464.5Q3149.5 429 3149.5 379Q3149.5 319 3174.5 277.0Q3199.5 235 3243.0 209.0Q3286.5 183 3342.0 171.0Q3397.5 159 3458.5 159Q3520.5 159 3575.0 171.5Q3629.5 184 3671.5 210.0Q3713.5 236 3737.5 276.0Q3761.5 316 3762.5 371V383H3555.5V379Q3555.5 361 3546.5 345.0Q3537.5 329 3518.0 319.0Q3498.5 309 3466.5 309Q3436.5 309 3416.0 315.0Q3395.5 321 3385.5 331.5Q3375.5 342 3375.5 354Q3375.5 373 3392.5 385.0Q3409.5 397 3438.5 405.0Q3467.5 413 3503.5 420.0Q3539.5 427 3578.5 435.5Q3617.5 444 3653.5 458.0Q3689.5 472 3718.5 494.5Q3747.5 517 3764.5 550.0Q3781.5 583 3781.5 631Q3781.5 716 3742.0 769.0Q3702.5 822 3634.0 846.5Q3565.5 871 3478.5 871Z M3857.5 859V134H4056.5V386H4063.5Q4080.5 364 4106.5 349.5Q4132.5 335 4162.5 327.0Q4192.5 319 4221.5 319Q4284.5 319 4325.0 342.5Q4365.5 366 4385.5 410.0Q4405.5 454 4405.5 517V859H4206.5V541Q4206.5 524 4202.0 510.5Q4197.5 497 4189.5 487.0Q4181.5 477 4169.0 471.5Q4156.5 466 4139.5 466Q4114.5 466 4096.0 477.5Q4077.5 489 4067.0 507.5Q4056.5 526 4056.5 549V859Z M4504.5 269V134H4703.5V269ZM4504.5 859V331H4703.5V859Z M4825.5 859V466H4751.5V331H4825.5V309Q4825.5 237 4850.0 196.0Q4874.5 155 4918.0 138.5Q4961.5 122 5018.5 122Q5033.5 122 5053.5 124.5Q5073.5 127 5093.5 131.0Q5113.5 135 5126.5 140V257H5080.5Q5047.5 257 5036.0 269.5Q5024.5 282 5024.5 310V331H5126.5V466H5024.5V859Z M5396.5 871Q5342.5 871 5301.0 858.5Q5259.5 846 5236.5 815.0Q5213.5 784 5213.5 730V466H5139.5V331H5221.5L5264.5 171H5412.5V331H5524.5V466H5412.5V667Q5412.5 701 5423.5 718.5Q5434.5 736 5468.5 736H5524.5V853Q5508.5 858 5485.0 862.5Q5461.5 867 5438.0 869.0Q5414.5 871 5396.5 871Z M5597.5 531V331H5809.5V531ZM5597.5 859V660H5809.5V859Z"/><path fill="#ff4b52" d="M249.0 1909V1397H23.0V1221H695.0V1397H470.0V1909Z M692.0 1909V1381H855.0L868.0 1461H875.0Q888.0 1431 908.5 1410.0Q929.0 1389 956.0 1378.5Q983.0 1368 1013.0 1368Q1033.0 1368 1049.0 1372.0Q1065.0 1376 1072.0 1380V1547H1008.0Q976.0 1547 953.5 1555.5Q931.0 1564 917.5 1580.5Q904.0 1597 897.5 1620.5Q891.0 1644 891.0 1674V1909Z M1262.0 1921Q1221.0 1921 1187.0 1913.5Q1153.0 1906 1128.0 1888.5Q1103.0 1871 1089.5 1842.5Q1076.0 1814 1076.0 1773Q1076.0 1714 1100.5 1677.0Q1125.0 1640 1172.0 1620.0Q1219.0 1600 1286.5 1592.5Q1354.0 1585 1441.0 1585V1559Q1441.0 1537 1430.5 1523.5Q1420.0 1510 1403.0 1503.0Q1386.0 1496 1364.0 1496Q1347.0 1496 1329.0 1500.0Q1311.0 1504 1299.5 1514.0Q1288.0 1524 1288.0 1542V1546H1092.0Q1091.0 1542 1091.0 1539.0Q1091.0 1536 1091.0 1532Q1091.0 1483 1122.5 1446.5Q1154.0 1410 1215.5 1389.5Q1277.0 1369 1367.0 1369Q1440.0 1369 1502.0 1385.0Q1564.0 1401 1602.0 1438.5Q1640.0 1476 1640.0 1541V1747Q1640.0 1763 1648.0 1774.5Q1656.0 1786 1672.0 1786H1708.0V1901Q1696.0 1908 1668.5 1914.5Q1641.0 1921 1604.0 1921Q1564.0 1921 1534.0 1913.0Q1504.0 1905 1485.5 1890.0Q1467.0 1875 1460.0 1855H1453.0Q1432.0 1874 1404.5 1889.0Q1377.0 1904 1342.0 1912.5Q1307.0 1921 1262.0 1921ZM1343.0 1797Q1362.0 1797 1379.5 1791.5Q1397.0 1786 1411.0 1776.5Q1425.0 1767 1433.0 1753.5Q1441.0 1740 1441.0 1724V1679Q1382.0 1679 1345.5 1688.0Q1309.0 1697 1292.0 1712.0Q1275.0 1727 1275.0 1747Q1275.0 1767 1285.0 1778.0Q1295.0 1789 1310.5 1793.0Q1326.0 1797 1343.0 1797Z M1753.0 1909V1381H1916.0L1929.0 1460H1936.0Q1955.0 1430 1983.0 1409.5Q2011.0 1389 2044.5 1379.0Q2078.0 1369 2113.0 1369Q2174.0 1369 2214.0 1392.5Q2254.0 1416 2273.0 1460H2280.0Q2299.0 1430 2326.5 1409.5Q2354.0 1389 2387.0 1379.0Q2420.0 1369 2454.0 1369Q2515.0 1369 2555.0 1392.5Q2595.0 1416 2614.5 1460.0Q2634.0 1504 2634.0 1567V1909H2435.0V1591Q2435.0 1574 2431.0 1560.5Q2427.0 1547 2419.0 1537.0Q2411.0 1527 2399.0 1521.5Q2387.0 1516 2372.0 1516Q2348.0 1516 2330.0 1527.5Q2312.0 1539 2302.5 1557.5Q2293.0 1576 2293.0 1599V1909H2094.0V1591Q2094.0 1574 2090.0 1560.5Q2086.0 1547 2078.0 1537.0Q2070.0 1527 2058.0 1521.5Q2046.0 1516 2031.0 1516Q2007.0 1516 1989.5 1527.5Q1972.0 1539 1962.0 1557.5Q1952.0 1576 1952.0 1599V1909Z M2907.0 1909V1221H3205.0Q3323.0 1221 3403.0 1258.0Q3483.0 1295 3524.5 1371.0Q3566.0 1447 3566.0 1565Q3566.0 1682 3524.5 1758.5Q3483.0 1835 3403.0 1872.0Q3323.0 1909 3205.0 1909ZM3128.0 1744H3201.0Q3237.0 1744 3263.5 1734.0Q3290.0 1724 3307.0 1705.0Q3324.0 1686 3332.0 1658.0Q3340.0 1630 3340.0 1595V1535Q3340.0 1500 3332.0 1472.0Q3324.0 1444 3307.0 1425.0Q3290.0 1406 3263.5 1396.0Q3237.0 1386 3201.0 1386H3128.0Z M3936.0 1921Q3841.0 1921 3771.5 1891.5Q3702.0 1862 3664.5 1801.0Q3627.0 1740 3627.0 1645Q3627.0 1552 3664.0 1491.0Q3701.0 1430 3767.5 1399.5Q3834.0 1369 3924.0 1369Q4019.0 1369 4085.5 1398.5Q4152.0 1428 4187.0 1489.0Q4222.0 1550 4222.0 1645V1679H3826.0Q3826.0 1715 3836.5 1741.0Q3847.0 1767 3870.5 1780.5Q3894.0 1794 3932.0 1794Q3959.0 1794 3977.5 1788.0Q3996.0 1782 4007.5 1771.5Q4019.0 1761 4024.0 1747.0Q4029.0 1733 4029.0 1717H4222.0Q4222.0 1764 4204.0 1802.0Q4186.0 1840 4150.0 1866.5Q4114.0 1893 4060.5 1907.0Q4007.0 1921 3936.0 1921ZM3827.0 1585H4021.0Q4021.0 1564 4015.0 1547.5Q4009.0 1531 3997.5 1519.5Q3986.0 1508 3969.5 1502.0Q3953.0 1496 3932.0 1496Q3899.0 1496 3877.0 1507.0Q3855.0 1518 3843.0 1537.5Q3831.0 1557 3827.0 1585Z M4299.0 2106V1381H4461.0L4478.0 1456H4485.0Q4513.0 1409 4554.0 1389.0Q4595.0 1369 4646.0 1369Q4716.0 1369 4766.0 1399.5Q4816.0 1430 4842.5 1491.5Q4869.0 1553 4869.0 1646Q4869.0 1738 4842.5 1799.0Q4816.0 1860 4766.0 1890.5Q4716.0 1921 4646.0 1921Q4618.0 1921 4591.5 1915.0Q4565.0 1909 4543.0 1895.5Q4521.0 1882 4505.0 1861H4498.0V2106ZM4584.0 1774Q4615.0 1774 4634.0 1761.0Q4653.0 1748 4661.5 1725.0Q4670.0 1702 4670.0 1671V1618Q4670.0 1587 4661.5 1564.0Q4653.0 1541 4634.0 1528.5Q4615.0 1516 4584.0 1516Q4553.0 1516 4533.5 1531.0Q4514.0 1546 4505.0 1571.5Q4496.0 1597 4496.0 1628V1661Q4496.0 1684 4501.0 1704.5Q4506.0 1725 4516.5 1740.5Q4527.0 1756 4544.0 1765.0Q4561.0 1774 4584.0 1774Z M5218.0 1921Q5128.0 1921 5061.5 1890.5Q4995.0 1860 4958.0 1798.5Q4921.0 1737 4921.0 1645Q4921.0 1552 4958.0 1491.0Q4995.0 1430 5061.5 1399.5Q5128.0 1369 5218.0 1369Q5308.0 1369 5375.0 1399.5Q5442.0 1430 5479.0 1491.0Q5516.0 1552 5516.0 1645Q5516.0 1737 5479.0 1798.5Q5442.0 1860 5375.0 1890.5Q5308.0 1921 5218.0 1921ZM5218.0 1786Q5253.0 1786 5275.0 1772.5Q5297.0 1759 5307.0 1734.0Q5317.0 1709 5317.0 1674V1617Q5317.0 1582 5307.0 1556.5Q5297.0 1531 5275.0 1517.5Q5253.0 1504 5218.0 1504Q5183.0 1504 5161.5 1517.5Q5140.0 1531 5130.0 1556.5Q5120.0 1582 5120.0 1617V1674Q5120.0 1709 5130.0 1734.0Q5140.0 1759 5161.5 1772.5Q5183.0 1786 5218.0 1786Z M5816.0 1921Q5762.0 1921 5720.5 1908.5Q5679.0 1896 5656.0 1865.0Q5633.0 1834 5633.0 1780V1516H5559.0V1381H5641.0L5684.0 1221H5832.0V1381H5944.0V1516H5832.0V1717Q5832.0 1751 5843.0 1768.5Q5854.0 1786 5888.0 1786H5944.0V1903Q5928.0 1908 5904.5 1912.5Q5881.0 1917 5857.5 1919.0Q5834.0 1921 5816.0 1921Z"/></svg><span class="vh">Night Shift: Tram Depot</span></h1>
+    <p class="start-line">11 Wagen. Eine Nacht. Bis 06:00 bereit.</p>
+    <button class="btn primary wide" id="btnStart" type="button">▶ Nacht 1 starten</button>
+  </div>
+</div>
+<div id="ladezeit" style="position:fixed;right:8px;bottom:8px;z-index:99999;color:#c6d4f2;background:rgba(7,13,29,.85);font:600 12px/1.3 system-ui,-apple-system,sans-serif;padding:3px 9px;border-radius:8px;pointer-events:none;"></div>
+<script>document.getElementById("ladezeit").textContent = "geladen: " + new Date().toLocaleString("de-AT");</script>
+</body>
+</html>
