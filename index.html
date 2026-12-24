@@ -4752,9 +4752,14 @@
      - Das Overlay hängt NICHT mehr an der JS-gemessenen
        --app-height: position:fixed + inset:0 (nur dieses Overlay;
        Ereignis-/Schichtende-Overlay nutzen die Kette weiter).
-     - Das Blatt kappt nie mehr still: overflow-y:auto statt
-       overflow:hidden. Überlauf wird notfalls scrollbar, statt
-       oben herausgenommen zu werden und den Titel zu kappen.
+     - Das Blatt ist KEIN Scroll-Container (overflow:hidden).
+       v31 hatte overflow-y:auto eingeführt („Überlauf scrollt
+       statt zu kappen") – das erzeugte auf dem echten iPhone den
+       variablen Scroll-Offset, der den Titel über die Oberkante
+       schob (Befund 24.12., v32). Seit v32 gilt: Der Inhalt passt
+       per Konstruktion in die Blatthöhe (Inhalts-Messung +
+       Eskalation unten; Test erzwingt scrollHeight == clientHeight
+       auf iPhone-Höhen) – ohne Scrollbarkeit kann nichts verrutschen.
      - fitLayout() misst jetzt die INHALTS-Höhe (scrollHeight)
        und zieht bei Überlauf die Stufen menu-tight-1..3 unten
        an, bis der Inhalt passt.
@@ -4797,29 +4802,40 @@
     position:relative; z-index:1;
     width:min(600px, 100%); max-width:600px; height:100%; max-height:none;
     margin:0 auto;
-    /* v31: Nie mehr still kappen – Überlauf scrollt im Blatt. */
-    overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch; touch-action:pan-y;
+    /* v32: KEIN Scroll-Container mehr. v31 (overflow-y:auto) machte
+       das Blatt scrollbar – auf dem echten iPhone (Safari UND
+       TestFlight) setzte die WebView nach dem Anzeigen einen
+       variablen Scroll-Offset (Scroll-Anchoring auf die Geometrie-
+       Wechsel der Settle-/Eskalations-Kette bei unten verankerter
+       Flex-Spalte), der den Titel über die obere Blattkante schob
+       und dort festsaß (für den Nutzer nicht zurückscrollbar).
+       Jetzt gilt wieder: overflow:hidden + der Inhalt passt per
+       Konstruktion (Inhalts-Messung + menu-tight-Eskalation in
+       fitLayout, per Test erzwungen: scrollHeight == clientHeight).
+       Ohne Scroll-Container ist ein Offset strukturell unmöglich.
+       Auch die Einblend-Animation (menuIn: opacity/transform) ist
+       entfernt – das Blatt erscheint ohne jeden Animations-/
+       Transform-Zustand, der Sichtbarkeit beeinflussen könnte. */
+    overflow:hidden; overscroll-behavior:contain;
+    touch-action:none;
     background:transparent; border:none; border-radius:0; box-shadow:none;
     display:flex; flex-direction:column; align-items:stretch; text-align:center;
     padding:calc(30px + env(safe-area-inset-top, 0px)) 22px
             calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    animation:menuIn .5s cubic-bezier(.22,.8,.3,1) both;
-  }
-  @keyframes menuIn{
-    from{ opacity:0; transform:translateY(14px); }
-    to{ opacity:1; transform:none; }
-  }
-  @media (prefers-reduced-motion: reduce){
-    #startOverlay .sheet{ animation:none; }
   }
   #startOverlay .sheet h1{
     white-space:normal; text-align:center;
     font-size:clamp(36px, 9.5vw, 54px); line-height:1.05; margin:4px 0 10px;
     letter-spacing:-.02em;
+    /* v32: Explizite, undurchsichtige Textfarbe direkt am Titel –
+       keine Vererbungs-Kette, kein Gradient-/Clip-Effekt. Zeile 1
+       ist immer reines Weiß, Zeile 2 (.red) immer #ff4b52. Keine
+       Kompakt-Stufe darf den Titel ausblenden (die Stufen ändern
+       nur die Schriftgröße, Minimum 26 px). */
+    color:#ffffff; font-weight:900;
   }
   #startOverlay .sheet h1 br{ display:block; }
-  #startOverlay .sheet h1 .red{ margin-left:0; }
+  #startOverlay .sheet h1 .red{ margin-left:0; color:#ff4b52; }
   #startOverlay .start-line{
     font-size:16.5px; font-weight:700; color:#c6d4f2;
     text-align:center; margin:0 0 20px;
@@ -4930,9 +4946,11 @@
      Kompaktstufen oben, wirken aber höhenunabhängig: Sie greifen
      auch auf hohen Screens, wenn Schriftmetrik oder lange
      Karten-Texte den Inhalt über die Blatthöhe treiben – genau
-     der Geräte-Fall, der bis v30 den Titel kappte. Reicht selbst
-     Stufe 3 nicht, scrollt das Blatt (overflow-y:auto) statt
-     zu kappen.
+     der Geräte-Fall, der bis v30 den Titel kappte. Seit v32 ist
+     das Blatt kein Scroll-Container mehr (overflow:hidden) – die
+     Eskalation MUSS den Inhalt daher auf iPhone-Höhen immer in
+     die Blatthöhe bringen; genau das erzwingt der v32-Test
+     (scrollHeight == clientHeight, Titel an Soll-Position).
      ------------------------------------------------------------ */
   #startOverlay.menu-tight-1 .sheet{
     padding-top:calc(18px + env(safe-area-inset-top, 0px));
@@ -12237,8 +12255,11 @@
        Kompakt-Stufen menu-tight-1..3 nacheinander an, bis der Inhalt
        passt; die Stufe wird bei jedem Lauf frisch bestimmt (wächst
        der Viewport oder schrumpft der Inhalt, fällt sie zurück).
-       Bleibt selbst auf Stufe 3 Überlauf, scrollt das Blatt
-       (overflow-y:auto) statt zu kappen. Die Klassenwechsel stehen
+       v32: Das Blatt ist kein Scroll-Container mehr (overflow:
+       hidden) – die Eskalation ist damit die einzige und zugleich
+       ausreichende Sicherung (Test: scrollHeight == clientHeight);
+       ein Scroll-Offset wie in v31 ist strukturell ausgeschlossen.
+       Die Klassenwechsel stehen
        bewusst hier zwischen Messen und Schreiben: Jeder Wechsel wird
        durch das anschließende scrollHeight-Lesen synchron eingerechnet. */
     if(startOverlay && !startOverlay.hidden && startSheet){
