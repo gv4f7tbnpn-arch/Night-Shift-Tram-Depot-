@@ -913,6 +913,16 @@
   .shop-section h3::after{ content:"▾"; float:right; font-size:16px; line-height:24px; color:var(--muted); }
   .shop-section.collapsed h3::after{ content:"▸"; }
   .shop-section.collapsed > *:not(h3){ display:none; }
+  /* v41: Missions-Akkordeon – gleiches Verhalten wie das Shop-Akkordeon:
+     Kopfzeile (Titel + Fortschritts-Badge) bleibt sichtbar, der gesamte
+     Body wird eingeklappt (Inhalt bleibt im DOM). Der Chevron sitzt
+     absolut rechts in der Kopfzeile, damit deren Flex-Layout
+     (Titel links, Badge rechts) unverändert bleibt; dafür reserviert
+     padding-right Platz. */
+  .mission-acc .acc-head{ cursor:pointer; -webkit-tap-highlight-color:transparent; position:relative; padding-right:28px; }
+  .mission-acc .acc-head::after{ content:"▾"; position:absolute; right:2px; top:50%; transform:translateY(-50%); font-size:16px; line-height:1; color:var(--muted); }
+  .mission-acc.collapsed .acc-head::after{ content:"▸"; }
+  .mission-acc.collapsed > *:not(.acc-head){ display:none; }
   .shop-section .sub{ color:var(--muted); font-size:14px; font-weight:500; margin:0 0 12px; line-height:1.5; }
   .shop-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
   @media (max-width:860px){ .shop-grid{ grid-template-columns:1fr 1fr; } }
@@ -14580,8 +14590,11 @@
      Menüliste, leichter zu navigieren). Der Auf-/Zu-Zustand gilt
      nur für die laufende App-Sitzung (In-Memory-Map unten) – die
      v40-localStorage-Persistenz ist entfernt, bei jedem Neustart
-     ist wieder alles zu; innerhalb der Sitzung bleibt der Zustand
-     beim Shop-Schließen/-Öffnen erhalten. Der Inhalt bleibt immer
+     ist wieder alles zu. NEUE REGEL (Constantin, 25.12., 22:36):
+     Auch beim VERLASSEN des Shop-Bereichs (closeShop bzw. Tab-Wechsel
+     weg vom Shop in showTab) klappt alles wieder zu – der Zustand
+     gilt nur, solange man im Shop ist (Reset per
+     resetShopAccordion()). Der Inhalt bleibt immer
      im DOM – renderShop und die Kauf-Logik bleiben unverändert.
      featuredPack und sparziel sind keine Abschnitte und bleiben
      immer sichtbar. */
@@ -14604,6 +14617,56 @@
     });
   }
   initShopAccordion();
+  /* Bereichs-Reset (Regel 25.12., 22:36): Verlassen des Shop-Bereichs
+     (closeShop / Tab-Wechsel in showTab) klappt alle Abschnitte wieder
+     zu und leert die Sitzungs-Map. Guard: showTab kann theoretisch
+     vor dieser Initialisierung laufen – dann ist noch nichts zu tun. */
+  function resetShopAccordion(){
+    if(typeof shopOpenSections === "undefined") return;
+    shopOpenSections = {};
+    document.querySelectorAll(".shop-section").forEach(function(sec){
+      sec.classList.add("collapsed");
+    });
+  }
+  /* v41: Missions-Akkordeon (Constantin, 25.12., 22:34) – dasselbe
+     Muster wie im Shop, jetzt auch im Missionen-Tab: Jede Karte wird
+     per Tipp auf ihre Kopfzeile (Titel + Fortschritts-Badge) ein-/
+     ausgeklappt; eingeklappt bleibt nur die Kopfzeile sichtbar, der
+     Body bleibt im DOM – renderWorlds/renderWeek/renderMissions/
+     renderAchievements, das Album-Rendering und renderProgress
+     („Dein Fortschritt", #progressCard, als 6. Karte ergänzt)
+     arbeiten unverändert weiter. Startzustand: ALLE Karten zu. Dieselbe Regel wie im
+     Shop (22:36): Beim Verlassen des Missionen-Tabs klappt alles
+     wieder zu (Reset in showTab) – der Zustand gilt nur, solange
+     man im Tab ist. Kein localStorage. */
+  var missionOpenCards = {}; /* Sitzungs-Map: Karten-ID → true = aufgeklappt */
+  var MISSION_ACC_CARDS = ["worldsCard","weekCard","missionsCard","achievementsCard","albumCard","progressCard"];
+  function initMissionAccordion(){
+    MISSION_ACC_CARDS.forEach(function(id){
+      var card = $(id); if(!card) return;
+      card.classList.add("mission-acc");
+      if(missionOpenCards[id]) card.classList.remove("collapsed");
+      else card.classList.add("collapsed");
+      var head = card.querySelector(".progress-head, .card-head");
+      if(!head || head.getAttribute("data-acc")) return;
+      head.setAttribute("data-acc", "1");
+      head.classList.add("acc-head");
+      head.addEventListener("click", function(){
+        var nowCollapsed = card.classList.toggle("collapsed");
+        if(nowCollapsed) delete missionOpenCards[id];
+        else missionOpenCards[id] = true;
+      });
+    });
+  }
+  initMissionAccordion();
+  function resetMissionAccordion(){
+    if(typeof missionOpenCards === "undefined") return;
+    missionOpenCards = {};
+    MISSION_ACC_CARDS.forEach(function(id){
+      var card = document.getElementById(id);
+      if(card) card.classList.add("collapsed");
+    });
+  }
   function openShop(){
     shopOpen = true;
     if(window.NSTD) NSTD.initPurchases(); /* Store-Preise frisch laden */
@@ -14622,6 +14685,7 @@
     shopOpen = false;
     $("shopOverlay").hidden = true;
     $("purchaseOverlay").hidden = true;
+    resetShopAccordion(); /* Regel 22:36: Shop verlassen = alles wieder zu */
     pendingPurchase = null;
     renderAll();
     resetViewport();
@@ -15306,6 +15370,11 @@
       name = "depot";
     }
     activeTab = name;
+    /* Regel 25.12., 22:36: Bereichs-Wechsel klappt die Akkordeons des
+       verlassenen Bereichs wieder zu (Missionen-Karten bzw. Shop-
+       Abschnitte) – beim Zurückkehren ist wieder alles zu. */
+    if(name !== "missionen") resetMissionAccordion();
+    if(name !== "shop") resetShopAccordion();
     document.body.dataset.tab = name;
     document.querySelectorAll("[data-panel]").forEach(function(panel){
       panel.hidden = panel.getAttribute("data-panel") !== name;
