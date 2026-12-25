@@ -464,7 +464,7 @@
      Befund). Nur das Loch um das markierte Ziel und die Karte
      (z-index 260) bleiben hell; fremde Blätter/Popovers unter
      z-index 250 sind damit weder sichtbar noch aktiv. */
-  #tutLock i{ position:absolute; display:block; background:rgba(4,8,20,.96); pointer-events:auto; touch-action:none; }
+  #tutLock i{ position:absolute; display:block; background:rgba(4,8,20,.60); pointer-events:auto; touch-action:none; }
   .tut-actions{ display:flex; gap:10px; margin-top:16px; }
   .tut-actions .btn{ flex:1; padding:12px; font-size:16px; }
   .tut-actions .btn:disabled{ opacity:.4; cursor:not-allowed; }
@@ -15795,8 +15795,8 @@
     /* Echtes 3D-Video als Intro-Stage: lokal im Bundle, MIT
        eingebackener Tonspur – der Intro-Ton kommt aus dem Video
        selbst (keine WebAudio-Intro-Cues mehr, sonst klingt es
-       doppelt). Bei Reduced Motion, schwacher Hardware oder
-       Ladefehler bleibt das Standbild (Poster-Frame) stehen –
+       doppelt). Bei Reduced Motion oder Lade-/Abspielfehler bleibt
+       das Standbild (Poster-Frame) stehen –
        Klasse .intro-still. */
     el.classList.remove("intro-still");
     introMutedByPolicy = false;
@@ -15805,7 +15805,7 @@
     var introBg = $("introBgVideo");
     if(introBg){ try{ introBg.muted = true; introBg.currentTime = 0; introBg.pause(); }catch(e){} }
     if(introVid){
-      if(introReduced || introLite){
+      if(introReduced){
         introStillFlow();
       }else{
         try{ introVid.currentTime = 0; }catch(e){}
