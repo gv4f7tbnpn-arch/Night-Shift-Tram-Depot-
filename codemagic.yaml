@@ -76,6 +76,15 @@ workflows:
           PLIST="ios/App/App/Info.plist"
           /usr/libexec/PlistBuddy -c "Delete :GADApplicationIdentifier" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :GADApplicationIdentifier string ca-app-pub-2369611369402260~7201709189" "$PLIST"
+      - name: Set export compliance in Info.plist (keine eigene Verschluesselung)
+        script: |
+          # Dauerfix (Constantin, 25.12.2026): Ohne diesen Schluessel fragt Apple
+          # bei JEDEM neuen Build die Export-Compliance erneut ab und der Build
+          # haengt, bis sie in ASC beantwortet ist (Build 12). false = das Spiel
+          # nutzt keine nicht-ausgenommene Verschluesselung (nur Standard-HTTPS).
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :ITSAppUsesNonExemptEncryption" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
       - name: Verify WKWebView autoplay with sound (Intro-Ton ab Sekunde 0)
         script: |
           # Capacitor 9.2.0 setzt in CAPBridgeViewController.webViewConfiguration
@@ -186,6 +195,15 @@ workflows:
           PLIST="ios/App/App/Info.plist"
           /usr/libexec/PlistBuddy -c "Delete :GADApplicationIdentifier" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :GADApplicationIdentifier string ca-app-pub-2369611369402260~7201709189" "$PLIST"
+      - name: Set export compliance in Info.plist (keine eigene Verschluesselung)
+        script: |
+          # Dauerfix (Constantin, 25.12.2026): Ohne diesen Schluessel fragt Apple
+          # bei JEDEM neuen Build die Export-Compliance erneut ab und der Build
+          # haengt, bis sie in ASC beantwortet ist (Build 12). false = das Spiel
+          # nutzt keine nicht-ausgenommene Verschluesselung (nur Standard-HTTPS).
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :ITSAppUsesNonExemptEncryption" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
       - name: Set ATT usage description in Info.plist (NSUserTrackingUsageDescription)
         script: |
           # Wird von keinem Plugin automatisch gesetzt; ohne diesen Text
@@ -317,3 +335,203 @@ workflows:
     # 6b2b092b: "APP_STORE_CONNECT_PUBLISHER_PRIVATE_KEY is not valid PEM"),
     # obwohl derselbe Schluessel im Versions-Schritt per CLI funktioniert.
     # Deshalb laeuft der Upload als eigener Schritt ueber dieselbe CLI.
+
+  # ---------------------------------------------------------------------
+  # 3) android-google-play -> Android App Bundle (.aab) fuer Google Play,
+  #    signiert mit dem Upload-Key (Google Play App Signing). KEIN Upload
+  #    in diesem Workflow — das .aab wird als Artefakt bereitgestellt und
+  #    (bis ein Play-Service-Account existiert) von Hand in der Play
+  #    Console hochgeladen.
+  #    Laeuft auf LINUX (linux_x2): Android braucht kein macOS. ACHTUNG:
+  #    Linux-Minuten sind NICHT Teil der 250 Gratis-M2-Minuten, sie
+  #    kosten ab der ersten Minute (Pay-as-you-go, Linux X2).
+  #    Dafuer in Codemagic diese Gruppen/Variablen anlegen (nie Werte in
+  #    diese Datei oder ins Repo schreiben):
+  #      Gruppe "android_keystore" (alle als Secret):
+  #        CM_KEYSTORE           (Base64 des Upload-Keystore, eine Zeile)
+  #        CM_KEYSTORE_PASSWORD  (Keystore-Passwort)
+  #        CM_KEY_ALIAS          (nightshift-upload)
+  #        CM_KEY_PASSWORD       (bei PKCS12 identisch zum Store-Passwort)
+  #      App-Variable (kein Secret):
+  #        ADMOB_ANDROID_APP_ID  (App-ID der Android-App im AdMob-Konto;
+  #                               ohne sie bricht der Build bewusst ab —
+  #                               Lektion v18: nie still eine kaputte App
+  #                               bauen, AdMob wuerde sonst nicht laufen)
+  #      Spaeter, fuer automatische versionCode-Abfrage + Upload:
+  #      Gruppe "google_play" mit GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+  #      (Service-Account-JSON) — der Versions-Schritt unten nutzt sie
+  #      automatisch, sobald sie gesetzt ist.
+  android-google-play:
+    name: Android Google Play (AAB, Upload-Key-signiert)
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      groups:
+        - android_keystore
+      vars:
+        PACKAGE_NAME: "at.constantin.nightshifttramdepot"
+      node: latest
+      java: 21
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          npm install
+      - name: Add Android platform if missing
+        script: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+      - name: Set testMode=false for release (echte AdMob-IDs sind schon eingetragen)
+        script: |
+          # GNU-sed (Linux) — kein ''-Argument wie bei macOS!
+          sed -i 's/testMode: true,/testMode: false,/' www/index.html index.html
+          grep -n "testMode:" www/index.html | head -2
+      - name: Sync Capacitor
+        script: |
+          npx cap sync android
+      - name: Verify native plugins made it into the build
+        script: |
+          # v18-Lektion wie bei iOS: Nie still ohne Plugins bauen.
+          grep -q '"@capgo/native-purchases"' package.json
+          grep -q '"@capacitor-community/admob"' package.json
+          grep -q '"@capacitor/local-notifications"' package.json
+          grep -q 'native-purchases' android/app/src/main/assets/capacitor.plugins.json
+          grep -q 'admob' android/app/src/main/assets/capacitor.plugins.json
+          echo 'Native plugins present in Android project'
+      - name: Set AdMob App ID in AndroidManifest (Android-App-ID erforderlich)
+        script: |
+          # Pendant zum iOS-PlistBuddy-Schritt. Die Android-AdMob-App-ID
+          # ist eine EIGENE ID (nicht die iOS-ID) und muss vorher im
+          # AdMob-Konto fuer die Android-App angelegt werden. Fehlt sie,
+          # bricht der Build HART ab (keine stille Fehl-App wie in v18).
+          if [ -z "$ADMOB_ANDROID_APP_ID" ]; then
+            echo "ERROR: ADMOB_ANDROID_APP_ID ist nicht gesetzt - Android-AdMob-App im AdMob-Konto anlegen und Variable setzen"
+            exit 1
+          fi
+          python3 - <<'PYEOF'
+          import os, sys
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          if 'com.google.android.gms.ads.APPLICATION_ID' in s:
+              print('AdMob App ID already in manifest')
+              sys.exit(0)
+          app_id = os.environ.get('ADMOB_ANDROID_APP_ID', '')
+          if not app_id:
+              print('ERROR: ADMOB_ANDROID_APP_ID empty')
+              sys.exit(1)
+          meta = '        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="' + app_id + '"/>' + chr(10)
+          if '</application>' not in s:
+              print('ERROR: </application> anchor not found in AndroidManifest.xml')
+              sys.exit(1)
+          s = s.replace('</application>', meta + '    </application>', 1)
+          open(p, 'w').write(s)
+          print('AdMob App ID inserted into AndroidManifest.xml')
+          PYEOF
+          grep -q 'com.google.android.gms.ads.APPLICATION_ID' android/app/src/main/AndroidManifest.xml
+      - name: Decode and verify upload keystore
+        script: |
+          # CM_KEYSTORE (Gruppe android_keystore) ist der Base64-Inhalt des
+          # Upload-Keystore. Dekodieren, Pfad per CM_ENV an die Folge-
+          # schritte geben und den Keystore sofort hart verifizieren
+          # (lesbar + Alias vorhanden), statt erst in Gradle zu scheitern.
+          if [ -z "$CM_KEYSTORE" ]; then
+            echo "ERROR: CM_KEYSTORE fehlt (Codemagic-Gruppe 'android_keystore' anlegen)"
+            exit 1
+          fi
+          CM_KEYSTORE_PATH="$CM_BUILD_DIR/nightshift-upload.keystore"
+          printf '%s' "$CM_KEYSTORE" | base64 --decode > "$CM_KEYSTORE_PATH"
+          echo "CM_KEYSTORE_PATH=$CM_KEYSTORE_PATH" >> "$CM_ENV"
+          keytool -list -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -alias "$CM_KEY_ALIAS" > /dev/null
+          echo "Keystore decoded, readable, alias present: $CM_KEY_ALIAS"
+      - name: Set versionName 1.0.0 and increment versionCode
+        script: |
+          # Analog zum iOS-Versions-Schritt (Buildnummer-Lektionen #17/#18):
+          # Hoechsten bekannten Stand abfragen, +1, Fehler nie verschlucken.
+          # Google-Play-Stand kommt aus `google-play get-latest-build-number`
+          # (--include-uploaded-builds zaehlt auch Bundles ohne Track mit —
+          # Pendant zur TestFlight-Lektion; braucht CLI >= 0.73.0 und die
+          # Gruppe google_play). Solange kein Service-Account existiert
+          # (App noch nicht in der Play Console), zaehlt Codemagics
+          # eingebauter Workflow-Zaehler BUILD_NUMBER. VERSION_CODE ist das
+          # MAXIMUM aus beiden — ein Code wird nie wiederverwendet.
+          LATEST=0
+          if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS" ]; then
+            LATEST=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME" --include-uploaded-builds)
+            case "$LATEST" in '' ) LATEST=0;; *[!0-9]* ) echo "ERROR: Play-Buildnummer nicht lesbar: '$LATEST'"; exit 1;; esac
+          fi
+          VERSION_CODE=$((LATEST + 1))
+          if [ "$BUILD_NUMBER" -gt "$VERSION_CODE" ]; then VERSION_CODE=$BUILD_NUMBER; fi
+          echo "versionCode: $VERSION_CODE (Play-Stand: $LATEST, Workflow-Zaehler: $BUILD_NUMBER)"
+          sed -i "s/versionCode [0-9][0-9]*/versionCode $VERSION_CODE/" android/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "1.0.0"/' android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+      - name: Inject release signing config into build.gradle
+        script: |
+          # Die Capacitor-Vorlage hat keinen signingConfigs-Block. Per
+          # Python einfuegen (lokal gegen die echte Vorlage getestet,
+          # idempotent) und per Grep-Gate verifizieren. Die Werte kommen
+          # zur Gradle-Laufzeit aus den CM_*-Umgebungsvariablen
+          # (Codemagic-Standardnamen laut Codemagic-Doku).
+          python3 - <<'PYEOF'
+          import sys
+          p = 'android/app/build.gradle'
+          s = open(p).read()
+          if 'signingConfigs' in s:
+              print('Signing config already present')
+              sys.exit(0)
+          lines = []
+          lines.append('    signingConfigs {')
+          lines.append('        release {')
+          lines.append('            storeFile file(System.getenv()["CM_KEYSTORE_PATH"])')
+          lines.append('            storePassword System.getenv()["CM_KEYSTORE_PASSWORD"]')
+          lines.append('            keyAlias System.getenv()["CM_KEY_ALIAS"]')
+          lines.append('            keyPassword System.getenv()["CM_KEY_PASSWORD"]')
+          lines.append('        }')
+          lines.append('    }')
+          block = chr(10).join(lines) + chr(10)
+          anchor = 'android {' + chr(10)
+          if anchor not in s:
+              print('ERROR: android { anchor not found in build.gradle')
+              sys.exit(1)
+          s = s.replace(anchor, anchor + block, 1)
+          i = s.find('buildTypes')
+          j = s.find('release {', i) if i >= 0 else -1
+          if j < 0:
+              print('ERROR: buildTypes/release anchor not found in build.gradle')
+              sys.exit(1)
+          k = s.find(chr(10), j)
+          s = s[:k+1] + '            signingConfig signingConfigs.release' + chr(10) + s[k+1:]
+          open(p, 'w').write(s)
+          print('Release signing config injected')
+          PYEOF
+          grep -q 'CM_KEYSTORE_PATH' android/app/build.gradle
+          grep -q 'signingConfig signingConfigs.release' android/app/build.gradle
+      - name: Build release AAB
+        script: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew bundleRelease
+      - name: Verify AAB signature matches upload keystore
+        script: |
+          # Endkontrolle: Das Artefakt muss mit GENAU dem Upload-Keystore
+          # signiert sein (Fingerabdruck-Vergleich), sonst lehnt Google
+          # Play den Upload ab. Abweichung = harter Abbruch.
+          AAB=$(find "$CM_BUILD_DIR/android/app/build/outputs/bundle" -name "*.aab" -type f | head -1)
+          echo "Verifying $AAB"
+          test -n "$AAB"
+          KS_SHA=$(keytool -list -v -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -alias "$CM_KEY_ALIAS" | sed -n 's/.*SHA256: //p' | tr -d ':')
+          AAB_SHA=$(keytool -printcert -jarfile "$AAB" | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':')
+          echo "Keystore SHA256: $KS_SHA"
+          echo "AAB      SHA256: $AAB_SHA"
+          if [ -z "$KS_SHA" ] || [ "$KS_SHA" != "$AAB_SHA" ]; then
+            echo "ERROR: AAB-Signatur stimmt nicht mit dem Upload-Keystore ueberein"
+            exit 1
+          fi
+          echo "AAB signature verified against upload keystore"
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+    # KEIN publishing:-Block: Die App existiert in der Play Console noch
+    # nicht und es gibt noch keinen Play-Service-Account. Das .aab wird
+    # fuer den geschlossenen Test von Hand hochgeladen. Automatisches
+    # Publishing (google_play-Gruppe + publishing-Block) erst einrichten,
+    # wenn App + Service-Account in der Play Console angelegt sind.
