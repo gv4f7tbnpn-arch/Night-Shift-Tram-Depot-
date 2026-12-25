@@ -9051,6 +9051,14 @@
   });
   document.addEventListener("visibilitychange", function(){
     if(!document.hidden && audioCtx && audioCtx.state !== "running") ensureAudio();
+    /* v41: Sichtbar-Werden ist ein weiterer Intro-Ton-Startpunkt
+       (gesperrter AudioContext wacht oft genau dann auf). */
+    if(!document.hidden){
+      try{
+        if(typeof introPlaying !== "undefined" && introPlaying &&
+           typeof startIntroAudio === "function") startIntroAudio();
+      }catch(e){}
+    }
   });
   function scheduleTone(freq, dur, delay, type, vol){
     var t = audioCtx.currentTime + 0.01 + (delay||0);
@@ -14564,37 +14572,34 @@
     shopCelebrate();
   }
 
-  /* v40: Shop-Akkordeon (Constantin-Idee, 25.12. freigegeben) – jeder
-     Shop-Abschnitt lässt sich per Überschrift ein-/ausklappen, damit
-     niemand mehr durch den ganzen Shop scrollen muss (z. B. Skins
-     überspringen). Der Zustand wird pro Abschnitt in localStorage
-     gemerkt; Standard: alle offen. Der Inhalt bleibt immer im DOM –
-     renderShop und die Kauf-Logik bleiben unverändert. featuredPack
-     und sparziel sind keine Abschnitte und bleiben immer sichtbar. */
-  var SHOP_COLLAPSED_KEY = "nstd.shopCollapsed.v1";
-  function shopCollapsedRead(){
-    try{
-      var raw = localStorage.getItem(SHOP_COLLAPSED_KEY);
-      var data = raw ? JSON.parse(raw) : {};
-      return (data && typeof data === "object" && !Array.isArray(data)) ? data : {};
-    }catch(e){ return {}; }
-  }
-  function shopCollapsedWrite(map){
-    try{ localStorage.setItem(SHOP_COLLAPSED_KEY, JSON.stringify(map)); }catch(e){}
-  }
+  /* v40/v41: Shop-Akkordeon (Constantin-Idee, 25.12. freigegeben) –
+     jeder Shop-Abschnitt lässt sich per Überschrift ein-/ausklappen,
+     damit niemand mehr durch den ganzen Shop scrollen muss (z. B.
+     Skins überspringen). v41 (Nutzer-Wunsch 25.12., 22:21): Beim
+     App-Start sind ALLE Abschnitte eingeklappt (Übersicht wie eine
+     Menüliste, leichter zu navigieren). Der Auf-/Zu-Zustand gilt
+     nur für die laufende App-Sitzung (In-Memory-Map unten) – die
+     v40-localStorage-Persistenz ist entfernt, bei jedem Neustart
+     ist wieder alles zu; innerhalb der Sitzung bleibt der Zustand
+     beim Shop-Schließen/-Öffnen erhalten. Der Inhalt bleibt immer
+     im DOM – renderShop und die Kauf-Logik bleiben unverändert.
+     featuredPack und sparziel sind keine Abschnitte und bleiben
+     immer sichtbar. */
+  var shopOpenSections = {}; /* Sitzungs-Map: Abschnitts-ID → true = aufgeklappt */
   function initShopAccordion(){
-    var map = shopCollapsedRead();
+    /* Alt-Eintrag der v40-Persistenz entsorgen (falls vorhanden) */
+    try{ localStorage.removeItem("nstd.shopCollapsed.v1"); }catch(e){}
     document.querySelectorAll(".shop-section").forEach(function(sec){
       var id = sec.id; if(!id) return;
-      if(map[id]) sec.classList.add("collapsed");
+      if(shopOpenSections[id]) sec.classList.remove("collapsed");
+      else sec.classList.add("collapsed");
       var h3 = sec.querySelector("h3");
       if(!h3 || h3.getAttribute("data-acc")) return;
       h3.setAttribute("data-acc", "1");
       h3.addEventListener("click", function(){
         var nowCollapsed = sec.classList.toggle("collapsed");
-        var m = shopCollapsedRead();
-        if(nowCollapsed) m[id] = true; else delete m[id];
-        shopCollapsedWrite(m);
+        if(nowCollapsed) delete shopOpenSections[id];
+        else shopOpenSections[id] = true;
       });
     });
   }
@@ -14843,7 +14848,10 @@
         return;
       }
       var proceedPurchase = function(){
-        toast("Weiter zum App Store …");
+        /* v41: KEIN Toast „Weiter zum App Store …" mehr (Constantin,
+           25.12.): Als einzige Kaufstart-Rückmeldung reicht die
+           Busy-Karte #iapBusy („App Store wird kontaktiert …"),
+           die iapAcquire() bereits zeigt – kein doppeltes Banner. */
         NSTD.purchase(grantId, {
           onSuccess: function(){
             iapRelease();
@@ -15854,23 +15862,36 @@
     introTimers.push(setTimeout(endIntro, 10800));
   }
   try{ introReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
-  /* v40: Intro-Ton über WebAudio statt über die Video-Tonspur.
+  /* v40/v41: Intro-Ton über WebAudio statt über die Video-Tonspur.
      Grund: Ein <video> mit Ton trägt das Spiel am iPhone als
      „Now Playing" am Sperrbildschirm / in der Steuerzentrale ein
      (Constantin-Screenshot 25.12.2026, 21:16) – ein Spiel ist aber
-     kein Musik-/Video-Player. Darum läuft das Video jetzt dauerhaft
-     stumm, und die unveränderte Tonspur (intro-audio.m4a, 1:1 aus
-     dem Video extrahiert) spielt als WebAudio-Puffer über den
+     kein Musik-/Video-Player. Darum läuft das Video stumm, und die
+     unveränderte Tonspur spielt als WebAudio-Puffer über den
      masterGain – WebAudio erzeugt keinen Now-Playing-Eintrag.
-     Start synchron zum Video: beim 'playing'-Event mit Offset =
-     aktuelle Video-Position; war der AudioContext beim Boot noch
-     gesperrt, startet der erste Tipp (Handler im Sound-Abschnitt)
-     mit dem dann aktuellen Offset nach. Bei Intro-Ende, Skip und
-     Standbild-Ablauf wird die Quelle gestoppt. Läuft nur, wenn der
-     Spiel-Ton an ist und kein Reduced-Motion gilt (dort gibt es
-     ohnehin nur das Standbild). */
+     v41-Härtung (Befund Build 17: Intro am Gerät komplett stumm,
+     weil der AudioContext beim App-Start ohne Nutzer-Tipp gesperrt
+     blieb und die resume()-Versuche nach 5× erschöpft waren):
+     - Lade-Kette: ZUERST intro-audio.wav (PCM, von jedem Decoder
+       lesbar), bei Fetch-/Dekodier-Fehler Rückfall auf
+       intro-audio.m4a (AAC). Beide Dateien 1:1 aus dem Video.
+     - Start-Versuche OHNE Deckel: solange das Intro läuft und der
+       Ton nicht läuft, alle 300 ms erneut versuchen (Intervall wird
+       bei Ton-Start, Fallback und Intro-Ende beendet), zusätzlich
+       bei 'playing', erstem Tipp und Sichtbar-Werden der App.
+     - NOTFALL-FALLBACK: Läuft das Video bei ≥ 2,5 s immer noch
+       ohne WebAudio-Ton (Context nicht 'running'), wird das Video
+       für diesen Intro-Lauf entstummt (introAudioFallbackUsed) –
+       der alte, gerätebewährte Video-Ton hat Vorrang vor einem
+       stummen Intro, auch wenn er den iOS-„Now Playing"-Eintrag
+       für diesen Lauf zurückbringen kann.
+     Start synchron zum Video: BufferSource mit Offset = aktuelle
+     Video-Position. Bei Intro-Ende, Skip und Standbild-Ablauf wird
+     die Quelle gestoppt. Läuft nur, wenn der Spiel-Ton an ist und
+     kein Reduced-Motion gilt (dort nur Standbild). */
   var introAudioBuf = null, introAudioLoading = false, introAudioWaiters = [];
   var introAudioSrc = null, introAudioStarted = false;
+  var introAudioTimer = null, introAudioFallbackUsed = false;
   function loadIntroAudio(cb){
     if(introAudioBuf){ cb(introAudioBuf); return; }
     if(cb) introAudioWaiters.push(cb);
@@ -15897,35 +15918,79 @@
       var ws = introAudioWaiters; introAudioWaiters = [];
       ws.forEach(function(w){ try{ w(buf); }catch(e){} });
     };
-    fetch("intro-audio.m4a").then(function(r){
-      if(!r.ok) throw new Error("intro-audio http " + r.status);
-      return r.arrayBuffer();
-    }).then(function(ab){
-      ctx.decodeAudioData(ab, function(buf){ introAudioBuf = buf; done(buf); },
-        function(){ done(null); });
-    }).catch(function(){ done(null); });
+    /* v41 Lade-Kette: 1) intro-audio.wav (PCM – kein Codec-Risiko),
+       2) intro-audio.m4a (AAC) als Rückfall, falls Fetch oder
+       decodeAudioData für die WAV fehlschlagen. */
+    var tryFile = function(name){
+      return fetch(name).then(function(r){
+        if(!r.ok) throw new Error("intro-audio http " + r.status);
+        return r.arrayBuffer();
+      }).then(function(ab){
+        return new Promise(function(res, rej){
+          ctx.decodeAudioData(ab, res, rej);
+        });
+      });
+    };
+    tryFile("intro-audio.wav").catch(function(){
+      return tryFile("intro-audio.m4a");
+    }).then(function(buf){ introAudioBuf = buf; done(buf); },
+      function(){ done(null); });
   }
-  var introAudioResumeTries = 0;
-  function startIntroAudio(){
-    if(!soundOn || introReduced || !introPlaying || introAudioStarted) return;
-    var ctx = ensureAudio();
-    if(!ctx || !masterGain) return;
-    if(ctx.state !== "running"){
-      /* AudioContext beim Boot noch gesperrt: resume() anstoßen und
-         beim Aufwachen erneut versuchen (max. 5×, danach gibt der
-         erste echte Tipp über den Sound-Abschnitt-Handler den Rest). */
-      if(introAudioResumeTries < 5){
-        introAudioResumeTries++;
-        var pr = null;
-        try{ pr = ctx.resume(); }catch(e){}
-        if(pr && pr.then) pr.then(function(){ startIntroAudio(); }, function(){});
+  /* v41: Wiederhol-Antrieb ohne Deckel – solange das Intro läuft
+     und weder WebAudio-Ton noch Fallback aktiv ist, alle 300 ms
+     einen neuen Start-Versuch. Das Intervall endet bei Ton-Start,
+     Fallback oder Intro-Ende (stopIntroAudio) – kein Dauerfeuer. */
+  function introAudioEnsureTimer(){
+    if(introAudioTimer !== null) return;
+    introAudioTimer = setInterval(function(){
+      if(!introPlaying || introAudioStarted || introAudioFallbackUsed){
+        introAudioClearTimer(); return;
       }
+      startIntroAudio();
+    }, 300);
+  }
+  function introAudioClearTimer(){
+    if(introAudioTimer !== null){ clearInterval(introAudioTimer); introAudioTimer = null; }
+  }
+  /* v41 NOTFALL-FALLBACK: Video läuft bei ≥ 2,5 s, WebAudio-Ton
+     läuft nicht und der Context ist nicht 'running' → das Video
+     für diesen Lauf entstummen (alter Video-Ton, am Gerät bewährt).
+     Ehrlicher Hinweis: Das kann den iOS-„Now Playing"-Eintrag für
+     diesen Intro-Lauf zurückbringen – ein hörbares Intro hat
+     Vorrang vor einem stummen Intro (Befund Build 17). Danach keine
+     weiteren WebAudio-Versuche für dieses Intro. */
+  function introAudioCheckFallback(ctx){
+    if(introAudioFallbackUsed || introAudioStarted) return true;
+    var vid = $("introVideo");
+    if(!vid) return false;
+    var t = 0;
+    try{ t = vid.currentTime || 0; }catch(e){}
+    if(t >= 2.5 && (!ctx || ctx.state !== "running")){
+      introAudioFallbackUsed = true;
+      introAudioClearTimer();
+      try{ vid.muted = false; }catch(e){}
+      return true;
+    }
+    return false;
+  }
+  function startIntroAudio(){
+    if(!soundOn || introReduced || !introPlaying || introAudioStarted || introAudioFallbackUsed) return;
+    var ctx = ensureAudio();
+    if(!ctx || !masterGain){ introAudioEnsureTimer(); return; }
+    if(ctx.state !== "running"){
+      /* AudioContext (z. B. beim App-Start ohne Tipp) gesperrt:
+         resume() anstoßen und per Intervall weiter versuchen –
+         kein Versuchslimit mehr (v40: nach 5× war Schluss, das
+         Intro blieb am Gerät stumm). */
+      if(introAudioCheckFallback(ctx)) return;
+      try{ ctx.resume(); }catch(e){}
+      introAudioEnsureTimer();
       return;
     }
     var vid = $("introVideo");
     if(!vid || vid.paused || vid.ended) return;
     loadIntroAudio(function(buf){
-      if(!buf || introAudioStarted || !introPlaying) return;
+      if(!buf || introAudioStarted || introAudioFallbackUsed || !introPlaying) return;
       var v2 = $("introVideo");
       if(!v2 || v2.paused || v2.ended) return;
       var off = 0;
@@ -15938,12 +16003,14 @@
         src.start(0, off);
         introAudioSrc = src;
         introAudioStarted = true;
+        introAudioClearTimer();
       }catch(e){}
     });
   }
   function stopIntroAudio(){
     introAudioStarted = false;
-    introAudioResumeTries = 0;
+    introAudioFallbackUsed = false; /* Fallback-Flag gilt pro Intro-Lauf */
+    introAudioClearTimer();
     if(introAudioSrc){
       try{ introAudioSrc.onended = null; introAudioSrc.stop(); }catch(e){}
       introAudioSrc = null;
@@ -16032,8 +16099,10 @@
     try{ introLite = (navigator.hardwareConcurrency || 8) <= 2; }catch(e){}
     if(introLite) el.classList.add("intro-lite");
     /* Echtes 3D-Video als Intro-Stage: lokal im Bundle. Seit v40
-       läuft das Video dauerhaft STUMM und der Intro-Ton kommt als
-       WebAudio-Puffer aus der extrahierten Tonspur (intro-audio.m4a)
+       läuft das Video STUMM und der Intro-Ton kommt als
+       WebAudio-Puffer aus der extrahierten Tonspur (v41: zuerst
+       intro-audio.wav, Rückfall intro-audio.m4a; Notfall-Fallback
+       entstummt das Video – siehe startIntroAudio-Abschnitt)
        – sonst trägt iOS das Spiel als „Now Playing" am Sperrbild-
        schirm ein. Bei Reduced Motion oder Lade-/Abspielfehler bleibt
        das Standbild (Poster-Frame) stehen – Klasse .intro-still. */
@@ -16133,6 +16202,17 @@
     introVidEl.addEventListener("ended", function(){ endIntro(); });
     introVidEl.addEventListener("error", function(){ if(introPlaying) introStillFlow(); }, true);
   }
+  /* v41: Capacitor-App-Status als weiterer Intro-Ton-Startpunkt –
+     kommt die App in den Vordergrund, während das Intro läuft,
+     einen WebAudio-Start versuchen (falls der Context aufwacht). */
+  try{
+    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App &&
+       window.Capacitor.Plugins.App.addListener){
+      window.Capacitor.Plugins.App.addListener("appStateChange", function(st){
+        if(st && st.isActive && introPlaying) startIntroAudio();
+      });
+    }
+  }catch(e){}
 
 
   /* ---------- Sprache: Deutsch / English ----------
