@@ -6406,7 +6406,8 @@
     notifications: {
       enabled: true,               /* zusätzlich im Spiel ein-/ausschaltbar */
       hour: 19, minute: 0,         /* früher Abend – nie nachts, nie in der Schicht */
-      maxPerDay: 1,                /* es wird immer nur EINE Erinnerung geplant */
+      maxPerDay: 1,                /* höchstens EINE Erinnerung pro Tag (19:00) */
+      planDays: 7,                 /* v43b: Planer legt bei jedem App-Start die nächsten 7 Tage neu (IDs 4711–4717) */
       askAfterFirstShift: true,    /* Berechtigung erst nach der 1. Schicht erfragen, nie beim Start */
       notificationId: 4711,
       texts: {
@@ -6414,7 +6415,19 @@
               body: "Deine Nachtschicht wartet – dein Tagesbonus liegt im Depot bereit." },
         en: { title: "Night Shift: Tram Depot",
               body: "Your night shift is waiting – your daily bonus is ready at the depot." }
-      }
+      },
+      /* v43b Comeback-Texte: Tag 3 und Tag 7 des 7-Tage-Plans (statt des
+         Normal-Texts) – weiterhin max. 1 Benachrichtigung pro Tag. */
+      comebackTexts: [
+        { de: { title: "Night Shift: Tram Depot",
+                body: "Dein Depot vermisst dich – deine Nachtschicht wartet." },
+          en: { title: "Night Shift: Tram Depot",
+                body: "Your depot misses you – your night shift is waiting." } },
+        { de: { title: "Night Shift: Tram Depot",
+                body: "Lange nicht gesehen – im Depot hat sich was getan. Deine Wagen warten auf dich!" },
+          en: { title: "Night Shift: Tram Depot",
+                body: "Long time no see – things have happened at the depot. Your trams are waiting for you!" } }
+      ]
     },
     review: {
       enabled: true,
@@ -6489,6 +6502,8 @@
     interstitialLoaded: false,
     rewardedLoadFailLogged: false,     /* v42b Diagnose: Lade-Fehler nur 1× je Fehler-Serie loggen (Retry-Schleife nicht fluten) */
     interstitialLoadFailLogged: false, /* v42b Diagnose: dito */
+    attStatus: null,             /* v43b: Ergebnis des ATT-Schritts aus initAds (nur mitgeschrieben, keine neue Abfrage) */
+    consentStatus: null,         /* v43b: UMP-Consent-Status aus initAds (dito) */
     lastInterstitialAt: 0
   };
 
@@ -6746,6 +6761,10 @@
   }
   /* Öffentliche Helfer fürs Spiel (v19, Punkt 4) */
   NSTD.rewardedReady = function(){ return !!state.rewardedLoaded; };
+  NSTD.interstitialReady = function(){ return !!state.interstitialLoaded; };
+  /* v43b: ATT-/Consent-Stand aus dem laufenden initAds-Ablauf (für den
+     Fehlerbericht; null, solange der Ablauf noch nicht durchlief). */
+  NSTD.adConsentState = function(){ return { att: state.attStatus || null, consent: state.consentStatus || null }; };
   NSTD.onRewardedStateChanged = null;
   NSTD.preloadAds = function(){
     if(!NSTD.nativeAds()) return;
@@ -6782,12 +6801,18 @@
       var chain = Promise.resolve();
       if(typeof A.requestTrackingAuthorization === "function"){
         chain = chain.then(function(){
-          return A.requestTrackingAuthorization().catch(function(){});
+          return A.requestTrackingAuthorization().then(function(res){
+            /* v43b: Ergebnis nur für den Fehlerbericht mitschreiben –
+               keine neue Abfrage, kein neuer Prompt. */
+            try{ state.attStatus = (res && res.status) ? String(res.status)
+              : (typeof res === "string" ? res : null); }catch(e){}
+          }).catch(function(){});
         });
       }
       if(typeof A.requestConsentInfo === "function"){
         chain = chain.then(function(){
           return A.requestConsentInfo({}).then(function(info){
+            try{ if(info && info.status) state.consentStatus = String(info.status); }catch(e){}
             if(info && info.status === "REQUIRED" &&
                typeof A.showConsentForm === "function"){
               return A.showConsentForm().catch(function(){});
@@ -6908,23 +6933,62 @@
     }
     return d;
   }
+  /* v43b: Zuletzt bekannter Berechtigungs-Stand (aus den ohnehin
+     laufenden checkPermissions-/requestPermissions-Abläufen
+     mitgeschrieben) – nur für den Fehlerbericht, keine neue Abfrage. */
+  var notifyPermStatus = "unbekannt";
+  function noteNotifyPerm(p){
+    try{ if(p && p.display) notifyPermStatus = String(p.display); }catch(e){}
+  }
+  NSTD.notifyPermissionCached = function(){ return notifyPermStatus; };
+  /* IDs des 7-Tage-Plans: Basis-ID + 0..planDays-1 (4711–4717). Die alte
+     Einzel-ID 4711 ist enthalten, damit beim Update kein Alt-Eintrag
+     stehen bleibt. */
+  function reminderPlanIds(){
+    var n = CONFIG.notifications.planDays || 7;
+    var ids = [];
+    for(var i = 0; i < n; i++) ids.push(CONFIG.notifications.notificationId + i);
+    return ids;
+  }
+  function reminderTextFor(dayIdx){
+    var lang = state.lang;
+    var cb = CONFIG.notifications.comebackTexts || [];
+    if(dayIdx === 2 && cb[0]) return cb[0][lang] || cb[0].en;
+    if(dayIdx === 6 && cb[1]) return cb[1][lang] || cb[1].en;
+    return CONFIG.notifications.texts[lang] || CONFIG.notifications.texts.en;
+  }
+  /* v43b: 7-Tage-Planer (Constantin-Entscheid 26.12.2026): Bei jedem
+     Aufruf (App-Start, Schichtende, Einstellungen) werden zuerst ALLE
+     Plan-IDs abgebrochen und dann die nächsten 7 Tage frisch geplant –
+     je Tag genau EINE Benachrichtigung um 19:00, Tag 3 + Tag 7 mit
+     Comeback-Text. So entstehen keine Dubletten; wer spielt, dessen
+     Plan rückt beim nächsten Start wieder nach vorn. */
   function scheduleReminder(fromTomorrow){
     if(!CONFIG.notifications.enabled || !isNative() || !state.notifyEnabled) return;
     var LN = plugin("LocalNotifications");
     if(!LN) return;
     LN.checkPermissions().then(function(p){
+      noteNotifyPerm(p);
       if(!p || p.display !== "granted") return;
-      var txt = CONFIG.notifications.texts[state.lang] || CONFIG.notifications.texts.en;
-      var at = nextReminderDate(!!fromTomorrow);
-      LN.cancel({ notifications: [{ id: CONFIG.notifications.notificationId }] })
+      var first = nextReminderDate(!!fromTomorrow);
+      var days = CONFIG.notifications.planDays || 7;
+      var notifs = [];
+      for(var d = 0; d < days; d++){
+        var at = new Date(first.getTime());
+        at.setDate(at.getDate() + d);
+        var txt = reminderTextFor(d);
+        notifs.push({
+          id: CONFIG.notifications.notificationId + d,
+          title: txt.title,
+          body: txt.body,
+          schedule: { at: at, allowWhileIdle: true }
+        });
+      }
+      var cancelList = reminderPlanIds().map(function(id){ return { id: id }; });
+      LN.cancel({ notifications: cancelList })
         .catch(function(){})
         .then(function(){
-          return LN.schedule({ notifications: [{
-            id: CONFIG.notifications.notificationId,
-            title: txt.title,
-            body: txt.body,
-            schedule: { at: at, allowWhileIdle: true }
-          }]});
+          return LN.schedule({ notifications: notifs });
         }).catch(function(){});
     }).catch(function(){});
   }
@@ -6932,7 +6996,7 @@
     if(!isNative()) return;
     var LN = plugin("LocalNotifications");
     if(!LN) return;
-    LN.cancel({ notifications: [{ id: CONFIG.notifications.notificationId }] })
+    LN.cancel({ notifications: reminderPlanIds().map(function(id){ return { id: id }; }) })
       .catch(function(){});
   }
   NSTD.setNotifyEnabled = function(on){
@@ -6944,7 +7008,7 @@
     if(!s.asked && isNative()){
       s.asked = true; saveNotifyState(s);
       var LN = plugin("LocalNotifications");
-      if(LN) LN.requestPermissions().then(function(){ scheduleReminder(false); })
+      if(LN) LN.requestPermissions().then(function(p){ noteNotifyPerm(p); scheduleReminder(false); })
         .catch(function(){});
     }else{
       scheduleReminder(false);
@@ -6962,7 +7026,7 @@
        App-Start. Kurze Verzögerung, damit das Schichtende-Ergebnis
        zuerst sichtbar ist. */
     setTimeout(function(){
-      LN.requestPermissions().then(function(){ scheduleReminder(true); })
+      LN.requestPermissions().then(function(p){ noteNotifyPerm(p); scheduleReminder(true); })
         .catch(function(){});
     }, 1500);
   }
@@ -8026,6 +8090,8 @@
   var SAVE_KEY = "nightshift.tramdepot.save.v1";
   var SAVE_VERSION = 1;
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
+  var APP_BUILD = 20;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
   var saveAvailable = true;    /* localStorage beschreibbar? */
@@ -9070,6 +9136,7 @@
      entsperren, Töne erst nach erfolgreichem resume() einplanen und
      deutlich lauter/länger spielen als vorher. */
   var masterGain = null;
+  var audioAnalyser = null; /* v43: Pegel-Tap am masterGain (Hörbarkeits-Wächter) */
   var audioUnlocked = false;
   function ensureAudio(){
     try{
@@ -9084,6 +9151,26 @@
           masterGain.connect(comp); comp.connect(audioCtx.destination);
         }else{
           masterGain.connect(audioCtx.destination);
+        }
+        /* v43: Pegel-Tap für den Hörbarkeits-Wächter des Intro-Tons
+           (siehe startIntroAudio/introWatchTick): Der Analyser hängt
+           ZUSÄTZLICH am masterGain und wird über einen stummen
+           Gain-Knoten ans Ziel geführt, damit er in jeder Engine
+           (auch WKWebView) sicher mitgerendert wird und Daten
+           liefert. Die bestehende Kette masterGain → Compressor →
+           Destination bleibt unverändert; der Tap-Zweig ist stumm
+           (Gain 0) und verändert den Klang nicht. */
+        if(audioCtx.createAnalyser){
+          try{
+            audioAnalyser = audioCtx.createAnalyser();
+            audioAnalyser.fftSize = 1024;
+            try{ audioAnalyser.smoothingTimeConstant = 0; }catch(e){}
+            masterGain.connect(audioAnalyser);
+            var tapMute = audioCtx.createGain();
+            tapMute.gain.value = 0;
+            audioAnalyser.connect(tapMute);
+            tapMute.connect(audioCtx.destination);
+          }catch(e){ audioAnalyser = null; }
         }
       }
       if(audioCtx.state !== "running"){
@@ -15638,6 +15725,61 @@
      v42b: Einziger Auslöser ist „Bericht an Support senden" – der
      Bericht wird beim Tippen frisch erzeugt und per mailto fertig in
      den E-Mail-Entwurf eingesetzt (foolproof, ein Tipp). */
+  /* v43b Zustands-Block: wird beim Erstellen des Berichts FRISCH
+     ausgelesen (nicht mitgeloggt) – Gerät, Kauf-Besitz, Einstellungen,
+     Werbe-Bereitschaft, Spielstand. Nur technische Angaben, keine
+     persönlichen Daten. Jede Zeile einzeln abgesichert, damit der
+     Bericht auch bei Teilfehlern vollständig bleibt. */
+  function reportStateLines(){
+    var lines = [];
+    try{
+      var dpr = window.devicePixelRatio || 1;
+      var sw = Math.round(((window.screen && window.screen.width) || 0) * dpr);
+      var sh = Math.round(((window.screen && window.screen.height) || 0) * dpr);
+      lines.push("Gerät-Details: Bildschirm " + sw + "×" + sh + " px" +
+        " · Gerätesprache " + (navigator.language || "?") +
+        " · Online: " + (navigator.onLine ? "ja" : "nein"));
+    }catch(e){}
+    try{
+      var ent = SHOP.entitlements || {};
+      var prods = (window.NSTD_CONFIG && NSTD_CONFIG.purchases) ? NSTD_CONFIG.purchases.products : null;
+      var owned = Object.keys(ent).filter(function(id){ return ent[id] === true; })
+        .map(function(id){
+          var p = prods ? prods[id] : null;
+          return (p && p.storeId) ? String(p.storeId).split(".").pop() : id;
+        });
+      lines.push("Käufe (dauerhaft): " + (owned.length ? owned.join(", ") : "keine"));
+    }catch(e){}
+    try{
+      var perm = (window.NSTD && typeof NSTD.notifyPermissionCached === "function")
+        ? NSTD.notifyPermissionCached() : "unbekannt";
+      lines.push("Einstellungen: Ton " + (soundOn ? "an" : "aus") +
+        " · Erinnerungen " + (SETTINGS.notify !== false ? "an" : "aus") +
+        " · Push-Erlaubnis: " + perm);
+    }catch(e){}
+    try{
+      var cs = (window.NSTD && typeof NSTD.adConsentState === "function") ? (NSTD.adConsentState() || {}) : {};
+      if(cs.att || cs.consent){
+        lines.push("Werbe-Freigaben: Consent " + (cs.consent || "unbekannt") +
+          " · Tracking (ATT) " + (cs.att || "unbekannt"));
+      }
+    }catch(e){}
+    try{
+      var rw = (window.NSTD && typeof NSTD.rewardedReady === "function") ? NSTD.rewardedReady() : false;
+      var iw = (window.NSTD && typeof NSTD.interstitialReady === "function") ? NSTD.interstitialReady() : false;
+      lines.push("Werbung bereit: Belohnung " + (rw ? "ja" : "nein") +
+        " · Zwischen " + (iw ? "ja" : "nein") +
+        " · Werbung entfernt (gekauft): " + (SHOP.noAds ? "ja" : "nein"));
+    }catch(e){}
+    try{
+      var rawSave = null;
+      try{ rawSave = localStorage.getItem(SAVE_KEY); }catch(e2){}
+      lines.push("Spielstand: " + (rawSave
+        ? "Format v" + SAVE_VERSION + " · " + (rawSave.length / 1024).toFixed(1).replace(".", ",") + " KB"
+        : "keiner vorhanden"));
+    }catch(e){}
+    return lines;
+  }
   function errorReportText(){
     var items = window.__tramErrors ? window.__tramErrors.list() : [];
     function build(maxErr, withStack){
@@ -15645,7 +15787,7 @@
         "Was ist passiert? (bitte kurz hier eintragen):",
         "",
         "— Automatischer Bericht —",
-        "Night Shift: Tram Depot " + GAME_VERSION + " · " + new Date().toISOString(),
+        "Night Shift: Tram Depot " + versionLabel() + " · " + new Date().toISOString(),
         "Spielstand: Nacht " + CAREER.night + " · Welt " + curWorld().name +
           " · Schwierigkeit " + difficulty + " · Sprache " + currentLang,
         "Level " + levelFromXp(CAREER.xp) + " · ★ " + CAREER.stars + " · ◉ " + SHOP.tokens +
@@ -15659,6 +15801,8 @@
         if(withStack && e.stack) lines.push("    " + String(e.stack).split("\n")[0].slice(0, 110));
       });
       if(!items.length) lines.push("Keine Fehler aufgezeichnet.");
+      /* v43b: Zustands-Block ans Berichts-Ende (nach den Einträgen). */
+      reportStateLines().forEach(function(l){ lines.push(l); });
       return lines.join("\n");
     }
     /* mailto-Limit: Bericht kompakt halten (Ziel <= ~1.900 Zeichen
@@ -16027,6 +16171,32 @@
        (stopIntroAudio) GENAU EINEN Eintrag im Fehlerbericht
        (Quelle, Context-Zustand, Versuche, Lade-Ergebnis), damit
        ein künftiger Geräte-Befund ohne Raten auswertbar ist.
+     v43-Härtung (Befund Build 19, Constantins Fehlerbericht vom
+     26.12.2026, 00:27: „intro-audio: src=webaudio-embedded
+     ctx=running tries=2 load=ok" – und trotzdem NICHTS zu hören):
+     Die Quelle startete nachweislich, der Context lief, alle
+     Dateien sind pegelgesund – WKWebView liefert für ohne
+     Nutzer-Geste gestartetes WebAudio trotz Status „running"
+     offenbar keine hörbare Ausgabe. Der bisherige Fallback
+     vertraute auf „Quelle gestartet" und griff deshalb nie.
+     Darum misst Build 20 die HÖRBARKEIT selbst:
+     - AnalyserNode als stummer Tap am masterGain (ensureAudio).
+     - Hörbarkeits-Wächter: Läuft der WebAudio-Ton, misst er alle
+       250 ms den echten Ausgangs-Pegel (Zeitbereichs-Peak seit
+       Ton-Start). Entscheid bei Video-Zeit ≥ 3,0 s: Lag der Peak
+       unter −40 dBFS, war die Ausgabe trotz gestarteter Quelle
+       stumm → Video-Fallback (Quelle stoppen, Video entstummen,
+       keine weiteren Versuche), Diagnose-Quelle dann
+       „video-fallback(measured-silent)", peak=silence.
+     - Kalibrierung (ffmpeg/PCM-Messung der eingebetteten MP3,
+       0,5-s-Fenster-Peaks): Inhalt 0–3,0 s durchgehend laut
+       (Fenster-Peaks −3,4 bis −6,7 dB, schlechtester Fall im
+       Messfenster ≥ −6,7 dB, nach masterGain 0.9 ≈ −7,6 dB);
+       leiseste echte Passage der Spur −52,7 dB erst ab 5,5 s
+       (Ausklang, außerhalb des Messfensters), ab 6,0 s digitale
+       Stille (−inf). Schwelle −40 dBFS (linear 0.01) liegt damit
+       > 30 dB unter jeder echten Passage im Messfenster und
+       sicher über digitaler Stille.
      Start synchron zum Video: BufferSource mit Offset = aktuelle
      Video-Position. Bei Intro-Ende, Skip und Standbild-Ablauf wird
      die Quelle gestoppt. Läuft nur, wenn der Spiel-Ton an ist und
@@ -16191,6 +16361,81 @@
     }
     return false;
   }
+  /* v43 HÖRBARKEITS-WÄCHTER (Befund Build 19: Quelle gestartet,
+     Context 'running', trotzdem stumm – WKWebView kann ohne
+     Nutzer-Geste gestartetes WebAudio lautlos rendern). Sobald der
+     WebAudio-Ton läuft, misst der Wächter alle 250 ms den echten
+     Ausgangs-Pegel am Analyser-Tap (masterGain) und sammelt den
+     Peak seit Ton-Start. Entscheid bei Video-Zeit ≥ 3,0 s:
+     Peak < −40 dBFS (linear 0.01) = echte Stille trotz laufender
+     Quelle → Mess-Fallback aufs Video. Kalibrierung siehe
+     Block-Kommentar oben (leiseste echte Passage im Messfenster
+     ≥ −6,7 dB; digitale Stille = −inf). Ohne Analyser (alte
+     Engine) misst der Wächter nicht und lässt alles wie bisher. */
+  var introWatchTimer = null, introMeasurePeak = 0, introMeasuredSilent = false;
+  var introWatchBuf = null, introWatchBytes = null;
+  var INTRO_SILENCE_PEAK = 0.01; /* −40 dBFS */
+  function introWatchTick(){
+    if(!introPlaying || introAudioFallbackUsed || !introAudioStarted){
+      introWatchClear(); return;
+    }
+    if(audioAnalyser){
+      try{
+        if(audioAnalyser.getFloatTimeDomainData){
+          if(!introWatchBuf || introWatchBuf.length !== audioAnalyser.fftSize)
+            introWatchBuf = new Float32Array(audioAnalyser.fftSize);
+          audioAnalyser.getFloatTimeDomainData(introWatchBuf);
+          for(var mi = 0; mi < introWatchBuf.length; mi++){
+            var mv = introWatchBuf[mi]; if(mv < 0) mv = -mv;
+            if(mv > introMeasurePeak) introMeasurePeak = mv;
+          }
+        }else if(audioAnalyser.getByteTimeDomainData){
+          if(!introWatchBytes || introWatchBytes.length !== audioAnalyser.fftSize)
+            introWatchBytes = new Uint8Array(audioAnalyser.fftSize);
+          audioAnalyser.getByteTimeDomainData(introWatchBytes);
+          for(var bi = 0; bi < introWatchBytes.length; bi++){
+            var bv = introWatchBytes[bi] - 128; if(bv < 0) bv = -bv;
+            bv = bv / 128;
+            if(bv > introMeasurePeak) introMeasurePeak = bv;
+          }
+        }
+      }catch(e){}
+    }
+    var vid = $("introVideo");
+    var vt = 0;
+    try{ vt = vid ? (vid.currentTime || 0) : 0; }catch(e){}
+    if(vt >= 3.0){
+      introWatchClear();
+      if(audioAnalyser && introMeasurePeak < INTRO_SILENCE_PEAK){
+        introMeasuredSilentFallback();
+      }
+    }
+  }
+  function introWatchStart(){
+    introMeasurePeak = 0;
+    introWatchClear();
+    introWatchTimer = setInterval(introWatchTick, 250);
+  }
+  function introWatchClear(){
+    if(introWatchTimer !== null){ clearInterval(introWatchTimer); introWatchTimer = null; }
+  }
+  /* v43 MESS-FALLBACK: Die WebAudio-Quelle lief, aber der gemessene
+     Ausgang war stumm → Quelle stoppen, Video für diesen Lauf
+     entstummen (gerätebewährter Ton), keine weiteren Versuche.
+     Die Diagnose führt den Lauf als „video-fallback(measured-
+     silent)" mit peak=silence. */
+  function introMeasuredSilentFallback(){
+    introMeasuredSilent = true;
+    introAudioFallbackUsed = true;
+    introAudioClearTimer();
+    introWatchClear();
+    if(introAudioSrc){
+      try{ introAudioSrc.onended = null; introAudioSrc.stop(); }catch(e){}
+      introAudioSrc = null;
+    }
+    var vid = $("introVideo");
+    if(vid){ try{ vid.muted = false; }catch(e){} }
+  }
   function startIntroAudio(){
     if(!soundOn || introReduced || !introPlaying || introAudioStarted || introAudioFallbackUsed) return;
     /* v42: Notfall-Fallback VOR jeder anderen Verzweigung prüfen –
@@ -16237,6 +16482,7 @@
         introAudioSrc = src;
         introAudioStarted = true;
         introAudioClearTimer();
+        introWatchStart(); /* v43: ab jetzt Hörbarkeit messen (Wächter) */
       }catch(e){}
     });
   }
@@ -16248,12 +16494,21 @@
      zurückgesetzt, ein zweites stopIntroAudio() loggt nicht erneut. */
   function logIntroDiag(){
     if(!introAudioStarted && !introAudioFallbackUsed && introDiagAttempts === 0) return;
-    var src = introAudioFallbackUsed ? "video-fallback"
+    var src = introAudioFallbackUsed
+        ? (introMeasuredSilent ? "video-fallback(measured-silent)" : "video-fallback")
       : introAudioStarted ? ("webaudio-" + (introDiagLoadSource || "fetch"))
       : "none";
+    /* v43: gemessener Ausgangs-Peak des Laufs – „silence" beim
+       Mess-Fallback, sonst der dB-Wert, „-" wenn nie gemessen wurde
+       (kein Analyser oder Ton nie gestartet). */
+    var peakStr = introMeasuredSilent ? "silence"
+      : (introMeasurePeak > 0
+          ? (Math.round(20 * Math.log10(introMeasurePeak) * 10) / 10) + "dB"
+          : "-");
     if(window.__tramErrors) window.__tramErrors.record("diag",
       "intro-audio: src=" + src + " ctx=" + (introDiagCtxState || "?") +
-      " tries=" + introDiagAttempts + " load=" + (introDiagLoadResult || "-"));
+      " tries=" + introDiagAttempts + " load=" + (introDiagLoadResult || "-") +
+      " peak=" + peakStr);
     introDiagAttempts = 0; introDiagCtxState = null;
     introDiagLoadResult = null; introDiagLoadSource = null;
   }
@@ -16261,6 +16516,9 @@
     logIntroDiag(); /* v42b: Lauf-Ergebnis VOR dem Zurücksetzen sichern */
     introAudioStarted = false;
     introAudioFallbackUsed = false; /* Fallback-Flag gilt pro Intro-Lauf */
+    introWatchClear(); /* v43: Wächter + Mess-Zustand je Lauf zurücksetzen */
+    introMeasuredSilent = false;
+    introMeasurePeak = 0;
     introAudioClearTimer();
     if(introAudioSrc){
       try{ introAudioSrc.onended = null; introAudioSrc.stop(); }catch(e){}
@@ -16913,7 +17171,7 @@ I18N_PHRASES.sort(function(a,b){ return b[0].length - a[0].length; });
      Plattform, AudioContext-Verfügbarkeit) – der Anker, an dem sich
      alle weiteren Einträge eines Fehlerberichts einordnen lassen. */
   if(window.__tramErrors) window.__tramErrors.record("diag",
-    "boot: v" + GAME_VERSION + " · " +
+    "boot: v" + versionLabel() + " · " +
     ((window.NSTD && NSTD.isNative && NSTD.isNative()) ? "capacitor" : "web") +
     " · AudioContext: " + ((window.AudioContext || window.webkitAudioContext) ? "ja" : "nein"));
   applyLanguage();
