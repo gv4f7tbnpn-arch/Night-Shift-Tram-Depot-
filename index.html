@@ -907,7 +907,12 @@
     .sparziel .sz-fill{ transition:none; }
   }
   .shop-section{ margin-top:24px; }
-  .shop-section h3{ margin:0 0 4px; font-size:20px; font-weight:900; }
+  /* v40: Shop-Akkordeon – Überschrift antippbar, Abschnitt ein-/ausklappbar.
+     Der Inhalt bleibt im DOM (renderShop unverändert), nur die Anzeige wechselt. */
+  .shop-section h3{ margin:0 0 4px; font-size:20px; font-weight:900; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .shop-section h3::after{ content:"▾"; float:right; font-size:16px; line-height:24px; color:var(--muted); }
+  .shop-section.collapsed h3::after{ content:"▸"; }
+  .shop-section.collapsed > *:not(h3){ display:none; }
   .shop-section .sub{ color:var(--muted); font-size:14px; font-weight:500; margin:0 0 12px; line-height:1.5; }
   .shop-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
   @media (max-width:860px){ .shop-grid{ grid-template-columns:1fr 1fr; } }
@@ -5356,9 +5361,9 @@
 <div class="intro" id="introOverlay" role="dialog" aria-label="Night Shift: Tram Depot – Intro">
   <div class="intro-stage" aria-hidden="true">
     <img class="intro-bg intro-bg-img" src="intro-3d-poster.jpg" alt="">
-    <video class="intro-bg intro-bg-video" id="introBgVideo" src="intro-3d.mp4" poster="intro-3d-firstframe.jpg" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <video class="intro-bg intro-bg-video" id="introBgVideo" src="intro-3d.mp4" poster="intro-3d-firstframe.jpg" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1"></video>
     <img class="intro-poster" id="introPoster" src="intro-3d-poster.jpg" alt="">
-    <video class="intro-video" id="introVideo" src="intro-3d.mp4" poster="intro-3d-firstframe.jpg" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+    <video class="intro-video" id="introVideo" src="intro-3d.mp4" poster="intro-3d-firstframe.jpg" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny"></video>
   </div>
   <div class="intro-vignette" aria-hidden="true"></div>
   <div class="intro-title" aria-hidden="true">
@@ -6155,37 +6160,37 @@
       <p class="sub" id="invEmpty" style="margin-top:8px">Noch leer.</p>
     </div>
 
-    <div class="shop-section">
+    <div class="shop-section" id="secPacks">
       <h3>Pakete &amp; Depot-Pass</h3>
       <div class="shop-grid" id="packGrid"></div>
     </div>
 
-    <div class="shop-section">
+    <div class="shop-section" id="secBoosters">
       <h3>Booster</h3>
       <p class="sub">Für die laufende Schicht.</p>
       <div class="shop-grid" id="boosterGrid"></div>
     </div>
 
-    <div class="shop-section">
+    <div class="shop-section" id="secWashers">
       <h3>Hochdruckreiniger</h3>
       <p class="sub">Jede Stufe wäscht schneller. Für immer.</p>
       <div class="shop-grid" id="washerGrid"></div>
     </div>
 
-    <div class="shop-section">
+    <div class="shop-section" id="secSkins">
       <h3>Wagen-Typen &amp; Designs</h3>
       <p class="sub">Neue Modelle schaltest du hier frei – sie fahren dann in deinen Nächten. Am Anfang fahren nur Klassik und der kurze Zweiachser.</p>
       <div class="shop-grid" id="skinGrid"></div>
     </div>
 
-    <div class="shop-section">
+    <div class="shop-section" id="secFree">
       <h3>Gratis-Depotgeld</h3>
       <p class="sub">Kurz ansehen, ◉ 10 kassieren. Max. 3× pro Nacht.</p>
       <button class="btn shop-cta shop-cta-big" id="btnRewardedShop" type="button">▶ Werbung ansehen · +◉ 10</button>
       <p class="sub" id="rewardedStatus" style="margin-top:8px"></p>
     </div>
 
-    <div class="shop-section">
+    <div class="shop-section" id="secGeld">
       <h3>Depotgeld</h3>
       <div class="shop-grid" id="geldGrid"></div>
     </div>
@@ -7313,10 +7318,13 @@
     var sig = HELPERS.map(function(h){
       return helperUnlockedById(h.id) ? ("L" + helperLevel(h.id)) : ("P" + helperProgress(h));
     }).join("|") + "|" + Math.floor(CAREER.konto) + "|" + currentLang;
-    if(sig === helpersRenderSig && host.childNodes.length) return;
-    helpersRenderSig = sig;
+    /* v40: Team-Zähler IMMER aktualisieren – auch wenn die Liste selbst
+       per Signatur-Guard übersprungen wird (Constantin-Fund Build 16:
+       Zähler blieb auf 0/9 stehen, obwohl die Gutschrift längst wirkte). */
     var tjc = $("teamJumpCount");
     if(tjc) tjc.textContent = helperTeamCount() + "/9";
+    if(sig === helpersRenderSig && host.childNodes.length) return;
+    helpersRenderSig = sig;
     host.innerHTML = "";
     HELPERS.forEach(function(h){
       var row = mkEl("div", "helper-row" + (helperUnlockedById(h.id) ? " unlocked" : ""));
@@ -7383,6 +7391,14 @@
       row.appendChild(state);
       host.appendChild(row);
     });
+  }
+  /* v40: Helfer-Liste zwangsweise neu zeichnen (Signatur-Guard umgehen).
+     Wird nach jeder Kauf-Gutschrift, beim Öffnen des Wagen-Tabs und in
+     refreshPurchaseUI genutzt, damit ein gekaufter Helfer SOFORT in
+     Liste + Zähler sichtbar ist – nie erst nach einem Bildschirmwechsel. */
+  function forceRenderHelpers(){
+    helpersRenderSig = "";
+    try{ renderHelpers(); }catch(e){}
   }
   function levelUpHelper(id){
     var h = helperById(id); if(!h || !helperUnlockedById(id)) return;
@@ -9017,20 +9033,19 @@
   ["pointerdown","touchend","click","keydown"].forEach(function(ev){
     document.addEventListener(ev, unlockAudio, { capture:true, passive:true });
   });
-  /* Intro-Ton-Rettung (Video-Version): Der Intro-Ton steckt in der
-     Tonspur von intro-3d.mp4. Blockiert der Browser Autoplay mit Ton
-     (Safari/iOS), startet das Video stumm – der allererste Tipp
-     irgendwo (auch aufs Intro selbst) entstummt es dann sofort an der
-     aktuellen Position, ohne Neustart. Die Intro-Variablen sind per
-     Hoisting im selben Scope und zum Zeitpunkt einer echten Berührung
-     längst gesetzt. */
+  /* v40: Intro-Ton-Nachstart (WebAudio-Version): Das Intro-Video bleibt
+     dauerhaft stumm (sonst trägt iOS das Spiel als „Now Playing" am
+     Sperrbildschirm ein); der Ton läuft als WebAudio-Puffer über
+     startIntroAudio() im Intro-Abschnitt. War der AudioContext beim
+     Boot noch gesperrt, startet der allererste Tipp den Intro-Ton an
+     der dann aktuellen Video-Position nach. Die Intro-Variablen und
+     -Funktionen sind per Hoisting im selben Scope verfügbar und zum
+     Zeitpunkt einer echten Berührung längst gesetzt. */
   ["pointerdown","touchend","click","keydown"].forEach(function(ev){
     document.addEventListener(ev, function(){
       try{
         if(typeof introPlaying === "undefined" || !introPlaying) return;
-        if(!soundOn) return;
-        var vid = $("introVideo");
-        if(vid && vid.muted){ vid.muted = false; }
+        if(typeof startIntroAudio === "function") startIntroAudio();
       }catch(e){}
     }, { capture:true, passive:true });
   });
@@ -14549,6 +14564,41 @@
     shopCelebrate();
   }
 
+  /* v40: Shop-Akkordeon (Constantin-Idee, 25.12. freigegeben) – jeder
+     Shop-Abschnitt lässt sich per Überschrift ein-/ausklappen, damit
+     niemand mehr durch den ganzen Shop scrollen muss (z. B. Skins
+     überspringen). Der Zustand wird pro Abschnitt in localStorage
+     gemerkt; Standard: alle offen. Der Inhalt bleibt immer im DOM –
+     renderShop und die Kauf-Logik bleiben unverändert. featuredPack
+     und sparziel sind keine Abschnitte und bleiben immer sichtbar. */
+  var SHOP_COLLAPSED_KEY = "nstd.shopCollapsed.v1";
+  function shopCollapsedRead(){
+    try{
+      var raw = localStorage.getItem(SHOP_COLLAPSED_KEY);
+      var data = raw ? JSON.parse(raw) : {};
+      return (data && typeof data === "object" && !Array.isArray(data)) ? data : {};
+    }catch(e){ return {}; }
+  }
+  function shopCollapsedWrite(map){
+    try{ localStorage.setItem(SHOP_COLLAPSED_KEY, JSON.stringify(map)); }catch(e){}
+  }
+  function initShopAccordion(){
+    var map = shopCollapsedRead();
+    document.querySelectorAll(".shop-section").forEach(function(sec){
+      var id = sec.id; if(!id) return;
+      if(map[id]) sec.classList.add("collapsed");
+      var h3 = sec.querySelector("h3");
+      if(!h3 || h3.getAttribute("data-acc")) return;
+      h3.setAttribute("data-acc", "1");
+      h3.addEventListener("click", function(){
+        var nowCollapsed = sec.classList.toggle("collapsed");
+        var m = shopCollapsedRead();
+        if(nowCollapsed) m[id] = true; else delete m[id];
+        shopCollapsedWrite(m);
+      });
+    });
+  }
+  initShopAccordion();
   function openShop(){
     shopOpen = true;
     if(window.NSTD) NSTD.initPurchases(); /* Store-Preise frisch laden */
@@ -14753,7 +14803,7 @@
      „Helfer gekauft, aber erst nach Bildschirmwechsel sichtbar". */
   function refreshPurchaseUI(){
     if(shopOpen) renderShop();
-    try{ renderHelpers(); }catch(e){}
+    forceRenderHelpers(); /* v40: Signatur-Guard umgehen – der Kauf muss sofort sichtbar sein */
   }
   /* v39: Aktive Nachprüfung: Gleicht die Dauer-Käufe mit dem Store
      ab. Bestätigt der Store den Besitz des gerade laufenden Kaufs,
@@ -15079,6 +15129,7 @@
     checkAchievements();
     saveGame();
     shopCelebrate(beforeTokens);
+    forceRenderHelpers(); /* v40: Gutschrift sofort in Helfer-Liste + Team-Zähler zeigen */
     if(buyPrice > 0 && buyPrice <= 2) fullConfetti();
   }
 
@@ -15260,6 +15311,7 @@
     updateLostBadge();
     resetViewport();
     syncMenuClass();
+    if(name === "wagen") forceRenderHelpers(); /* v40: Team-Liste beim Öffnen des Wagen-Tabs immer frisch zeichnen */
     /* Zwischen den Nächten zeigt der Depot-Tab das Hauptmenü – nie die
        Szene einer noch nicht gestarteten Nacht (v16-Flow-Fix). */
     if(name === "depot" && S && !S.running && !S.over && !tut.active){
@@ -15788,7 +15840,7 @@
      es während des Intros versteckt und am Intro-Ende neu eingeblendet
      (siehe playIntro/endIntro). */
   var introMenuWasOpen = false;
-  var introMutedByPolicy = false, introFlowArmed = false;
+  var introFlowArmed = false; /* v40: introMutedByPolicy entfernt – das Video wird nie mehr entstummt (WebAudio-Ton) */
   var introReduced = false;
   /* Ablauf-Timer (Titel-/End-Sicherheitsnetz) erst scharf schalten,
      wenn das Video wirklich laeuft – nicht schon beim Ladeversuch,
@@ -15802,23 +15854,100 @@
     introTimers.push(setTimeout(endIntro, 10800));
   }
   try{ introReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
-  /* Erste beliebige Interaktion (Tipp/Klick/Taste irgendwo) schaltet
-     einen von der Autoplay-Policy blockierten Intro-Ton frei – ohne
-     sichtbaren Button und ohne Start-Hinweis. */
-  function unlockIntroSound(){
-    document.removeEventListener("pointerdown", unlockIntroSound, true);
-    document.removeEventListener("touchend", unlockIntroSound, true);
-    document.removeEventListener("keydown", unlockIntroSound, true);
-    if(!introMutedByPolicy) return;
-    introMutedByPolicy = false;
-    var vid = $("introVideo");
-    if(vid && introPlaying && soundOn){ try{ vid.muted = false; }catch(e){} }
-    unlockAudio();
+  /* v40: Intro-Ton über WebAudio statt über die Video-Tonspur.
+     Grund: Ein <video> mit Ton trägt das Spiel am iPhone als
+     „Now Playing" am Sperrbildschirm / in der Steuerzentrale ein
+     (Constantin-Screenshot 25.12.2026, 21:16) – ein Spiel ist aber
+     kein Musik-/Video-Player. Darum läuft das Video jetzt dauerhaft
+     stumm, und die unveränderte Tonspur (intro-audio.m4a, 1:1 aus
+     dem Video extrahiert) spielt als WebAudio-Puffer über den
+     masterGain – WebAudio erzeugt keinen Now-Playing-Eintrag.
+     Start synchron zum Video: beim 'playing'-Event mit Offset =
+     aktuelle Video-Position; war der AudioContext beim Boot noch
+     gesperrt, startet der erste Tipp (Handler im Sound-Abschnitt)
+     mit dem dann aktuellen Offset nach. Bei Intro-Ende, Skip und
+     Standbild-Ablauf wird die Quelle gestoppt. Läuft nur, wenn der
+     Spiel-Ton an ist und kein Reduced-Motion gilt (dort gibt es
+     ohnehin nur das Standbild). */
+  var introAudioBuf = null, introAudioLoading = false, introAudioWaiters = [];
+  var introAudioSrc = null, introAudioStarted = false;
+  function loadIntroAudio(cb){
+    if(introAudioBuf){ cb(introAudioBuf); return; }
+    if(cb) introAudioWaiters.push(cb);
+    if(introAudioLoading) return;
+    var ctx = ensureAudio();
+    if(!ctx || !ctx.decodeAudioData || typeof fetch !== "function"){
+      var ws0 = introAudioWaiters; introAudioWaiters = [];
+      ws0.forEach(function(w){ try{ w(null); }catch(e){} });
+      return;
+    }
+    /* file:// ohne App-Bridge (nur lokale Test-/Vorschau-Umgebung):
+       fetch ist dort per CORS gesperrt und würde einen Konsolen-
+       Fehler erzeugen – dann bleibt das Intro einfach tonlos. In der
+       App läuft die Seite über den Capacitor-Server (capacitor://
+       bzw. https://) mit gesetzter Bridge, dort lädt die Datei normal. */
+    if(location.protocol === "file:" && !window.Capacitor){
+      var wsf = introAudioWaiters; introAudioWaiters = [];
+      wsf.forEach(function(w){ try{ w(null); }catch(e){} });
+      return;
+    }
+    introAudioLoading = true;
+    var done = function(buf){
+      introAudioLoading = false;
+      var ws = introAudioWaiters; introAudioWaiters = [];
+      ws.forEach(function(w){ try{ w(buf); }catch(e){} });
+    };
+    fetch("intro-audio.m4a").then(function(r){
+      if(!r.ok) throw new Error("intro-audio http " + r.status);
+      return r.arrayBuffer();
+    }).then(function(ab){
+      ctx.decodeAudioData(ab, function(buf){ introAudioBuf = buf; done(buf); },
+        function(){ done(null); });
+    }).catch(function(){ done(null); });
   }
-  function armIntroSoundUnlock(){
-    document.addEventListener("pointerdown", unlockIntroSound, true);
-    document.addEventListener("touchend", unlockIntroSound, true);
-    document.addEventListener("keydown", unlockIntroSound, true);
+  var introAudioResumeTries = 0;
+  function startIntroAudio(){
+    if(!soundOn || introReduced || !introPlaying || introAudioStarted) return;
+    var ctx = ensureAudio();
+    if(!ctx || !masterGain) return;
+    if(ctx.state !== "running"){
+      /* AudioContext beim Boot noch gesperrt: resume() anstoßen und
+         beim Aufwachen erneut versuchen (max. 5×, danach gibt der
+         erste echte Tipp über den Sound-Abschnitt-Handler den Rest). */
+      if(introAudioResumeTries < 5){
+        introAudioResumeTries++;
+        var pr = null;
+        try{ pr = ctx.resume(); }catch(e){}
+        if(pr && pr.then) pr.then(function(){ startIntroAudio(); }, function(){});
+      }
+      return;
+    }
+    var vid = $("introVideo");
+    if(!vid || vid.paused || vid.ended) return;
+    loadIntroAudio(function(buf){
+      if(!buf || introAudioStarted || !introPlaying) return;
+      var v2 = $("introVideo");
+      if(!v2 || v2.paused || v2.ended) return;
+      var off = 0;
+      try{ off = Math.max(0, Math.min(v2.currentTime || 0, buf.duration - 0.05)); }catch(e){}
+      try{
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(masterGain);
+        src.onended = function(){ if(introAudioSrc === src) introAudioSrc = null; };
+        src.start(0, off);
+        introAudioSrc = src;
+        introAudioStarted = true;
+      }catch(e){}
+    });
+  }
+  function stopIntroAudio(){
+    introAudioStarted = false;
+    introAudioResumeTries = 0;
+    if(introAudioSrc){
+      try{ introAudioSrc.onended = null; introAudioSrc.stop(); }catch(e){}
+      introAudioSrc = null;
+    }
   }
   function endIntro(){
     if(!introPlaying) return;
@@ -15844,8 +15973,7 @@
     if(vidEnd){ try{ vidEnd.pause(); }catch(e){} }
     var bgEnd = $("introBgVideo");
     if(bgEnd){ try{ bgEnd.pause(); }catch(e){} }
-    introMutedByPolicy = false;
-    unlockIntroSound();
+    stopIntroAudio(); /* v40: WebAudio-Intro-Ton stoppen (Ende/Skip) */
     var skipBtn = $("btnIntroSkip");
     if(skipBtn && document.activeElement === skipBtn) skipBtn.blur();
     introTimers.push(setTimeout(function(){
@@ -15869,7 +15997,7 @@
   function introStillFlow(){
     var el = $("introOverlay");
     el.classList.add("intro-still");
-    introMutedByPolicy = false;
+    stopIntroAudio(); /* v40: Im Standbild-Ablauf läuft kein Intro-Ton */
     var vid = $("introVideo");
     if(vid){ try{ vid.pause(); }catch(e){} }
     var vidBg = $("introBgVideo");
@@ -15903,38 +16031,36 @@
     var introLite = false;
     try{ introLite = (navigator.hardwareConcurrency || 8) <= 2; }catch(e){}
     if(introLite) el.classList.add("intro-lite");
-    /* Echtes 3D-Video als Intro-Stage: lokal im Bundle, MIT
-       eingebackener Tonspur – der Intro-Ton kommt aus dem Video
-       selbst (keine WebAudio-Intro-Cues mehr, sonst klingt es
-       doppelt). Bei Reduced Motion oder Lade-/Abspielfehler bleibt
-       das Standbild (Poster-Frame) stehen –
-       Klasse .intro-still. */
+    /* Echtes 3D-Video als Intro-Stage: lokal im Bundle. Seit v40
+       läuft das Video dauerhaft STUMM und der Intro-Ton kommt als
+       WebAudio-Puffer aus der extrahierten Tonspur (intro-audio.m4a)
+       – sonst trägt iOS das Spiel als „Now Playing" am Sperrbild-
+       schirm ein. Bei Reduced Motion oder Lade-/Abspielfehler bleibt
+       das Standbild (Poster-Frame) stehen – Klasse .intro-still. */
     el.classList.remove("intro-still");
-    introMutedByPolicy = false;
+    stopIntroAudio(); /* v40: evtl. alte Intro-Ton-Quelle stoppen, Zustand zurücksetzen */
     introFlowArmed = false;
     var introVid = $("introVideo");
     var introBg = $("introBgVideo");
-    if(introBg){ try{ introBg.muted = true; introBg.currentTime = 0; introBg.pause(); }catch(e){} }
+    if(introBg){ try{ introBg.muted = true; introBg.disableRemotePlayback = true; introBg.currentTime = 0; introBg.pause(); }catch(e){} }
     if(introVid){
       if(introReduced){
         introStillFlow();
       }else{
         try{ introVid.currentTime = 0; }catch(e){}
         /* Kein Start-Button mehr (v17): Das Intro startet IMMER von
-           selbst. Ton an, wenn die Spiel-Sounds an sind; ist der Ton
-           in den Einstellungen aus, bleibt auch das Intro stumm.
-           Blockiert der Browser Autoplay mit Ton (Policy), startet
-           das Video stumm weiter und der Ton wird bei der allerersten
-           beliebigen Interaktion freigeschaltet (siehe
-           armIntroSoundUnlock) – ganz ohne sichtbaren Button. */
-        try{ introVid.muted = !soundOn; }catch(e){}
-        armIntroSoundUnlock();
+           selbst. Das Video bleibt seit v40 IMMER stumm (muted) –
+           sein Ton läuft getrennt über WebAudio (startIntroAudio,
+           Start beim 'playing'-Event). Stummes Autoplay ist überall
+           erlaubt; ist der AudioContext beim Boot noch gesperrt,
+           startet der WebAudio-Ton bei der ersten Interaktion an der
+           aktuellen Video-Position nach – ganz ohne sichtbaren Button. */
+        try{ introVid.muted = true; }catch(e){}
+        try{ introVid.disableRemotePlayback = true; }catch(e){}
         var startMutedFallback = function(){
-          /* Autoplay mit Ton wurde blockiert: stumm weiterlaufen
-             lassen (stummes Autoplay ist ueberall erlaubt), Ton folgt
-             bei der ersten Interaktion. */
+          /* Autoplay wurde blockiert: stumm neu starten (das Video
+             ist ohnehin dauerhaft stumm). */
           if(!introPlaying || el.classList.contains("intro-still")) return;
-          introMutedByPolicy = true;
           try{ introVid.muted = true; }catch(e){}
           var mp = null;
           try{ mp = introVid.play(); }catch(e){}
@@ -15944,19 +16070,15 @@
         try{ vpr = introVid.play(); }catch(e){ startMutedFallback(); }
         if(vpr && vpr.catch) vpr.catch(startMutedFallback);
         if(vpr && vpr.then) vpr.then(function(){
-          /* Versprechen ok, aber der Browser hat das Video zwangs-
-             stummgeschaltet: stumm weiterlaufen lassen (Ton folgt bei
-             der ersten Interaktion). Haengt es ganz, stumm nachstarten. */
+          /* Versprechen ok, aber das Video hängt: stumm nachstarten. */
           if(!introPlaying || introFlowArmed) return;
-          if(soundOn && introVid.muted) introMutedByPolicy = true;
-          else if(introVid.paused) startMutedFallback();
+          if(introVid.paused) startMutedFallback();
         }, function(){});
         /* Sicherheitsnetz: Laeuft nach 1,5 s immer noch nichts (kein
            playing-Ereignis, keine scharfen Ablauf-Timer), einmal stumm
            nachstarten; geht auch das nicht, Standbild-Ablauf. */
         introTimers.push(setTimeout(function(){
           if(introPlaying && !introFlowArmed && !el.classList.contains("intro-still") && introVid.paused){
-            introMutedByPolicy = true;
             try{ introVid.muted = true; }catch(e){}
             var rp = null;
             try{ rp = introVid.play(); }catch(e){}
@@ -15999,6 +16121,7 @@
        die Ablauf-Timer scharf schalten. */
     introVidEl.addEventListener("playing", function(){
       if(!introPlaying) return;
+      startIntroAudio(); /* v40: WebAudio-Tonspur synchron zur Video-Position starten */
       var bg = $("introBgVideo");
       if(bg && bg.paused){
         var bp = null;
@@ -16486,7 +16609,7 @@ I18N_PHRASES.sort(function(a,b){ return b[0].length - a[0].length; });
   }
   toMenu();
   renderDiffInfo();
-  playIntro(false); /* Start-Intro: startet automatisch (Autoplay); blockiert die Plattform den Ton (z. B. iOS Safari), laeuft es stumm und der Ton wird bei der ersten Interaktion freigeschaltet – kein Start-Button */
+  playIntro(false); /* Start-Intro: startet automatisch (Autoplay); das Video läuft stumm, der Ton kommt über WebAudio und startet – falls der AudioContext beim Boot noch gesperrt war – bei der ersten Interaktion an der aktuellen Video-Position – kein Start-Button */
   fitLayout();
   queueFit();
   if(saveWasCorrupt){
