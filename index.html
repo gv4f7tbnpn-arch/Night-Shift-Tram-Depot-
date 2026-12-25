@@ -6630,7 +6630,7 @@
     }).catch(function(err){
       var msg = (err && (err.message || err.code)) ? String(err.message || err.code) : "";
       var low = msg.toLowerCase();
-      if(low.indexOf("already") >= 0 && low.indexOf("own") >= 0){
+      if((low.indexOf("already") >= 0 && low.indexOf("own") >= 0) || low.indexOf("alreadyowned") >= 0 || low.indexOf("3532") >= 0){
         /* Dauer-Kauf bereits vorhanden: wie Erfolg behandeln (Spiel ist idempotent) */
         if(prod.type === "nonconsumable" && cb.onSuccess) cb.onSuccess(grantId);
         else fail(msg);
@@ -14715,15 +14715,66 @@
   var iapAvailOk = {}; /* Sitzungs-Cache der Store-Verfügbarkeitsprüfung (geräte-Test 25.12.2026: spart den Extra-Roundtrip vor Folgekäufen) */
   function iapBusyShow(){ var b = document.getElementById("iapBusy"); if(b) b.hidden = false; }
   function iapBusyHide(){ var b = document.getElementById("iapBusy"); if(b) b.hidden = true; }
-  function iapAcquire(){
+  /* v39 (Geräte-Test 25.12.2026 abends): Die Kauf-Sperre liegt jetzt
+     ZUSÄTZLICH im persistenten Speicher (localStorage): Sie überlebt
+     App-Wechsel und Seiten-Reloads – genau dort war v38 blind, sodass
+     nach einem App-Wechsel jeder weitere Tipp eine neue StoreKit-
+     Zahlungsanfrage auslöste und die Fenster später alle auf einmal
+     kamen. Dazu: aktive Nachprüfung (iapReconcilePending) statt
+     passivem Warten auf die Store-Antwort. */
+  var IAP_PENDING_KEY = "nstd.iapPending.v1";
+  function iapPendingRead(){
+    try{ var raw = localStorage.getItem(IAP_PENDING_KEY); if(!raw) return null;
+      var v = JSON.parse(raw); return (v && v.grantId && v.ts) ? v : null; }catch(e){ return null; }
+  }
+  function iapPendingWrite(grantId){
+    try{ localStorage.setItem(IAP_PENDING_KEY, JSON.stringify({ grantId: grantId, ts: Date.now() })); }catch(e){}
+  }
+  function iapPendingClear(){ try{ localStorage.removeItem(IAP_PENDING_KEY); }catch(e){} }
+  function iapPendingFresh(){
+    var p = iapPendingRead();
+    if(!p) return null;
+    if(Date.now() - p.ts > 150000){ iapPendingClear(); return null; }
+    return p;
+  }
+  function iapAcquire(grantId){
     if(iapActiveToken) return false;
+    if(iapPendingFresh()) return false; /* v39: persistente Sperre (z. B. nach Reload) respektieren */
     var my = ++iapTokenCounter;
     iapActiveToken = my;
+    if(grantId) iapPendingWrite(grantId);
     iapBusyShow(); /* Sichtbares „App Store wird kontaktiert …", bis der Store antwortet – kein totes Warten mehr */
-    setTimeout(function(){ if(iapActiveToken === my){ iapActiveToken = 0; iapBusyHide(); } }, 150000);
+    setTimeout(function(){ if(iapActiveToken === my){ iapActiveToken = 0; iapPendingClear(); iapBusyHide(); } }, 150000);
     return true;
   }
-  function iapRelease(){ iapActiveToken = 0; iapBusyHide(); }
+  function iapRelease(){ iapActiveToken = 0; iapPendingClear(); iapBusyHide(); }
+  /* v39: Alle kauf-relevanten Flächen sofort neu zeichnen, sobald ein
+     Kauf gutgeschrieben wurde – nicht nur den Shop. Behebt den Fall
+     „Helfer gekauft, aber erst nach Bildschirmwechsel sichtbar". */
+  function refreshPurchaseUI(){
+    if(shopOpen) renderShop();
+    try{ renderHelpers(); }catch(e){}
+  }
+  /* v39: Aktive Nachprüfung: Gleicht die Dauer-Käufe mit dem Store
+     ab. Bestätigt der Store den Besitz des gerade laufenden Kaufs,
+     wird sofort gutgeschrieben und die Sperre gelöst – auch bei stark
+     verspäteter Store-Antwort oder nach einem Reload. Verbrauchbares
+     kommt weiterhin über den Transaktions-Listener (onDeferredPurchase). */
+  var iapReconcileBusy = false;
+  function iapReconcilePending(){
+    if(!window.NSTD || !NSTD.isNative || !NSTD.isNative()) return;
+    var p = iapPendingFresh();
+    if(!p || iapReconcileBusy) return;
+    iapReconcileBusy = true;
+    NSTD.restorePurchases(function(grants, failed){
+      iapReconcileBusy = false;
+      if(failed || !grants) return;
+      if(grants.indexOf(p.grantId) < 0) return;
+      grantPurchase(p.grantId); /* idempotent: kein Doppel-Gutschreiben */
+      iapRelease();
+      refreshPurchaseUI();
+    });
+  }
   /* Kauf starten.
      Native App: echter Kauf über Apple StoreKit (NSTD-Schicht). Der
      simulierte Bestätigungs-Dialog unten läuft AUSSCHLIESSLICH in der
@@ -14736,8 +14787,9 @@
         toast("Der Shop ist auf diesem Gerät gerade nicht verfügbar. Bitte später erneut versuchen.", true);
         return;
       }
-      if(!iapAcquire()){
+      if(!iapAcquire(grantId)){
         toast("Es läuft bereits ein Kauf – bitte zuerst das App-Store-Fenster abschließen.");
+        iapReconcilePending(); /* v39: blockierten Kauf aktiv mit dem Store abgleichen */
         return;
       }
       var proceedPurchase = function(){
@@ -14746,7 +14798,7 @@
           onSuccess: function(){
             iapRelease();
             grantPurchase(grantId);
-            renderShop();
+            refreshPurchaseUI(); /* v39: auch Helfer-/andere Flächen sofort aktualisieren */
           },
           onCancel: function(){
             iapRelease();
@@ -14770,6 +14822,10 @@
             toast("Kauf hat nicht geklappt. Bitte prüfe deine Verbindung und versuch es erneut.", true);
           }
         });
+        /* v39: Falls die Store-Antwort stark verspätet kommt (Sandbox-
+           Lag im Geräte-Test), gleicht die Nachprüfung den Kauf aktiv
+           ab, statt nur auf den Rückruf zu warten. */
+        [10000, 30000, 60000].forEach(function(ms){ setTimeout(iapReconcilePending, ms); });
       };
       /* v20 (Punkt 1): VOR dem Kauf frisch prüfen, ob der App Store das
          Produkt schon ausliefert (neue Produkte brauchen nach dem
@@ -16419,9 +16475,13 @@ I18N_PHRASES.sort(function(a,b){ return b[0].length - a[0].length; });
     NSTD.setLang(currentLang);
     NSTD.onPricesChanged = function(){ if(shopOpen) renderShop(); };
     NSTD.onRewardedStateChanged = function(){ renderRewarded(); };
-    NSTD.onDeferredPurchase = function(gid){ grantPurchase(gid); if(shopOpen) renderShop(); };
+    NSTD.onDeferredPurchase = function(gid){ grantPurchase(gid); refreshPurchaseUI(); };
     NSTD.onBoot({ nightsDone: CAREER.nightsDone, notifyEnabled: SETTINGS.notify !== false });
     NSTD.initPurchases();
+    /* v39: Hing beim letzten Schließen noch ein Kauf in der Store-
+       Warteschlange, Lade-Anzeige wieder zeigen und den Kauf aktiv
+       mit dem Store abgleichen (persistente Sperre greift ohnehin). */
+    if(iapPendingFresh()){ iapBusyShow(); iapReconcilePending(); setTimeout(iapReconcilePending, 20000); }
     NSTD.initAds();
   }
   toMenu();
