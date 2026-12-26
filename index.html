@@ -8090,7 +8090,7 @@
   var SAVE_KEY = "nightshift.tramdepot.save.v1";
   var SAVE_VERSION = 1;
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 20;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 21;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
@@ -9138,6 +9138,23 @@
   var masterGain = null;
   var audioAnalyser = null; /* v43: Pegel-Tap am masterGain (Hörbarkeits-Wächter) */
   var audioUnlocked = false;
+  /* v44 SFX-Selbst-Diagnose + Selbst-Heilung (Geräte-Befund Build 20:
+     Intro-Ton lief mit peak=-7.4dB, aber ALLE In-Game-Effekte blieben
+     stumm – Verdacht: Der AudioContext hängt nach dem Intro in
+     „interrupted"/„suspended" und resume() löst nie auf, sodass jeder
+     Effekt lautlos in die eingefrorene Context-Uhr eingeplant wird.
+     Ab jetzt: Zustandswechsel loggen, ersten Effekt je Sitzung loggen,
+     verworfene Effekte zählen, Wächter während der Schicht.) */
+  function audioDiag(msg){
+    try{ if(window.__tramErrors) window.__tramErrors.record("diag", msg); }catch(e){}
+  }
+  var audioStateLast = null;      /* zuletzt geloggter Context-Zustand (Wechsel-Dedup) */
+  var sfxToneDiagDone = false;    /* erster tone()-Aufruf je Sitzung geloggt */
+  var sfxWithDiagDone = false;    /* erster withAudio()-Aufruf je Sitzung geloggt */
+  var sfxDropped = 0;             /* verworfene Effekte (Aufschub bei totem Context) – steht im Berichts-Zustands-Block */
+  var audioWatchTimer = null;     /* Wächter-Intervall während der Schicht */
+  var audioWatchBad = 0;          /* aufeinanderfolgende Wächter-Prüfungen ohne „running" */
+  var audioWatchDiagDone = false; /* Wächter-Diagnose je Schicht nur einmal */
   function ensureAudio(){
     try{
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -9171,6 +9188,19 @@
             audioAnalyser.connect(tapMute);
             tapMute.connect(audioCtx.destination);
           }catch(e){ audioAnalyser = null; }
+        }
+        /* v44: Jeden Zustandswechsel des Contexts ins Diagnose-Log
+           (nur echte Wechsel, keine Wiederholungen) – macht im Bericht
+           sichtbar, ob der Context nach dem Intro hängt. */
+        audioStateLast = audioCtx.state;
+        if(audioCtx.addEventListener){
+          audioCtx.addEventListener("statechange", function(){
+            var st = audioCtx ? audioCtx.state : null;
+            if(st && st !== audioStateLast){
+              audioStateLast = st;
+              audioDiag("audio ctx: " + st);
+            }
+          });
         }
       }
       if(audioCtx.state !== "running"){
@@ -9241,13 +9271,29 @@
     var ctx = ensureAudio();
     if(!ctx) return;
     try{
+      var firstTone = !sfxToneDiagDone; if(firstTone) sfxToneDiagDone = true;
       if(ctx.state === "running"){
+        if(firstTone) audioDiag("audio sfx tone: direkt, ctx=running");
         scheduleTone(freq, dur, delay, type, vol);
       }else{
         /* Nicht in den gesperrten Kontext einplanen (wird auf iOS
-           verworfen), sondern erst nach dem Entsperren spielen. */
+           verworfen), sondern erst nach dem Entsperren spielen.
+           v44 Härtung: Feuert der aufgeschobene Versuch und der Context
+           läuft IMMER NOCH nicht, wird der Effekt verworfen + gezählt
+           statt in die eingefrorene Context-Uhr eingeplant (sonst
+           feuern veraltete Sounds später gesammelt los). */
+        if(firstTone) audioDiag("audio sfx tone: aufschub, ctx=" + ctx.state);
         var done = false;
-        var play = function(){ if(done) return; done = true; try{ scheduleTone(freq, dur, delay, type, vol); }catch(e){} };
+        var play = function(){
+          if(done) return; done = true;
+          if(ctx.state === "running"){
+            try{ scheduleTone(freq, dur, delay, type, vol); }catch(e){}
+            if(firstTone) audioDiag("audio sfx tone: aufschub gespielt, ctx=running");
+          }else{
+            sfxDropped++;
+            if(firstTone) audioDiag("audio sfx tone: aufschub verworfen, ctx=" + ctx.state);
+          }
+        };
         var pr = ctx.resume();
         if(pr && pr.then) pr.then(play, play); else play();
         setTimeout(play, 350);
@@ -9277,15 +9323,57 @@
     var ctx = ensureAudio();
     if(!ctx) return;
     try{
-      if(ctx.state === "running") fn(ctx);
-      else{
+      var firstWith = !sfxWithDiagDone; if(firstWith) sfxWithDiagDone = true;
+      if(ctx.state === "running"){
+        if(firstWith) audioDiag("audio sfx withAudio: direkt, ctx=running");
+        fn(ctx);
+      }else{
+        /* v44: gleicher Aufschub + gleiche Härtung wie bei tone() –
+           feuert der Versuch bei immer noch totem Context, wird der
+           Effekt verworfen + gezählt statt eingeplant. */
+        if(firstWith) audioDiag("audio sfx withAudio: aufschub, ctx=" + ctx.state);
         var done = false;
-        var play = function(){ if(done) return; done = true; try{ fn(ctx); }catch(e){} };
+        var play = function(){
+          if(done) return; done = true;
+          if(ctx.state === "running"){
+            try{ fn(ctx); }catch(e){}
+            if(firstWith) audioDiag("audio sfx withAudio: aufschub gespielt, ctx=running");
+          }else{
+            sfxDropped++;
+            if(firstWith) audioDiag("audio sfx withAudio: aufschub verworfen, ctx=" + ctx.state);
+          }
+        };
         var pr = ctx.resume();
         if(pr && pr.then) pr.then(play, play); else play();
         setTimeout(play, 350);
       }
     }catch(e){}
+  }
+  /* v44 Selbst-Heilung: Während einer laufenden Schicht alle ~2 s
+     prüfen, ob der AudioContext noch läuft. Hängt er (interrupted/
+     suspended nach Intro-/Video-Ereignissen), resume() anstoßen;
+     bleibt er über 3 Prüfungen nicht-laufend, EIN Diagnose-Eintrag
+     je Schicht (kein Spam). Das Intervall beendet sich selbst,
+     sobald keine Schicht mehr läuft. */
+  function audioWatchTick(){
+    if(!(S && S.running && !S.over)){
+      if(audioWatchTimer){ clearInterval(audioWatchTimer); audioWatchTimer = null; }
+      audioWatchBad = 0;
+      return;
+    }
+    if(!audioCtx) return;
+    if(audioCtx.state === "running"){ audioWatchBad = 0; return; }
+    try{ var pr = audioCtx.resume(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){}
+    audioWatchBad++;
+    if(audioWatchBad >= 3 && !audioWatchDiagDone){
+      audioWatchDiagDone = true;
+      audioDiag("audio watchdog: ctx=" + audioCtx.state + " bleibt trotz resume() nicht-laufend");
+    }
+  }
+  function audioWatchStart(){
+    audioWatchBad = 0; audioWatchDiagDone = false;
+    if(audioWatchTimer) return;
+    audioWatchTimer = setInterval(audioWatchTick, 2000);
   }
   function fxNoise(ctx, delay, dur, type, freqFrom, freqTo, vol, q, bus){
     var t = ctx.currentTime + 0.01 + (delay||0);
@@ -13600,6 +13688,10 @@
     }
     resetGame(previewTheme);
     S.running = true;
+    /* v44 Diagnose: Audio-Zustand am Schichtstart festhalten (genau
+       ein Eintrag je Nacht) + Heilungs-Wächter für die Schicht an. */
+    audioDiag("audio shift-start: ctx=" + (audioCtx ? audioCtx.state : "none"));
+    audioWatchStart();
     $("startOverlay").hidden = true;
     syncMenuClass();
     resetViewport();
@@ -15778,11 +15870,34 @@
         ? "Format v" + SAVE_VERSION + " · " + (rawSave.length / 1024).toFixed(1).replace(".", ",") + " KB"
         : "keiner vorhanden"));
     }catch(e){}
+    try{
+      /* v44: verworfene In-Game-Effekte (Aufschub bei totem Context) –
+         0 heißt: Jeder Effekt wurde eingeplant; >0 beweist zusammen
+         mit den „audio …"-Einträgen den hängenden Context. */
+      lines.push("SFX verworfen: " + sfxDropped);
+    }catch(e){}
     return lines;
+  }
+  /* v44: URLs in Einträgen auf die Domain kürzen (die AdMob-Hilfe-Links
+     sprengen sonst das mailto-Limit) und Whitespace glätten. */
+  function reportShortenMsg(msg){
+    return String(msg || "")
+      .replace(/https?:\/\/([^\s\/<]+)[^\s<]*/g, "$1")
+      .replace(/\s+/g, " ");
   }
   function errorReportText(){
     var items = window.__tramErrors ? window.__tramErrors.list() : [];
-    function build(maxErr, withStack){
+    function entryLine(e, i, cap){
+      var line = "[" + (i+1) + "] " + String(e.t || "").slice(0, 19) +
+        " (" + e.kind + ") " + reportShortenMsg(e.msg);
+      if(line.length <= cap) return line;
+      /* An der letzten Wortgrenze vor der Kappe schneiden – nie mitten
+         in einem Wort/Token (z. B. nicht durch eine Domain). */
+      var cut = line.slice(0, cap);
+      var sp = cut.lastIndexOf(" ");
+      return sp > 40 ? cut.slice(0, sp) : cut;
+    }
+    function build(cap){
       var lines = [
         "Was ist passiert? (bitte kurz hier eintragen):",
         "",
@@ -15793,25 +15908,34 @@
         "Level " + levelFromXp(CAREER.xp) + " · ★ " + CAREER.stars + " · ◉ " + SHOP.tokens +
           " · Depot-Konto " + fmtEUR(CAREER.konto || 0) +
           " · Finale " + (CAREER.finaleDone ? "geschafft" : "offen"),
-        "Gerät: " + String(navigator.userAgent || "").slice(0, 110),
-        "Fehler: " + items.length + (items.length > maxErr ? " (letzte " + maxErr + ")" : "")
+        "Gerät: " + String(navigator.userAgent || "").slice(0, 110)
       ];
-      items.slice(-maxErr).forEach(function(e, i){
-        lines.push("[" + (i+1) + "] " + String(e.t || "").slice(0, 19) + " (" + e.kind + ") " + String(e.msg || "").slice(0, 160));
-        if(withStack && e.stack) lines.push("    " + String(e.stack).split("\n")[0].slice(0, 110));
-      });
-      if(!items.length) lines.push("Keine Fehler aufgezeichnet.");
-      /* v43b: Zustands-Block ans Berichts-Ende (nach den Einträgen). */
+      /* v44: Zustands-Block VOR die Fehler-Einträge. Geräte-Befund
+         Build 20: Der Bericht wurde am Ende abgeschnitten übertragen
+         (Eintrag [5] leer, Zustands-Block fehlte komplett) – das
+         mailto-Limit schneidet am ENDE ab, also steht das Wichtigste
+         jetzt vorn und gekürzt wird nur an den Einträgen. */
       reportStateLines().forEach(function(l){ lines.push(l); });
+      var shown = items.slice(-5);
+      lines.push("Fehler: " + items.length + (items.length > shown.length ? " (letzte " + shown.length + ")" : ""));
+      if(!shown.length) lines.push("Keine Fehler aufgezeichnet.");
+      shown.forEach(function(e, i){ lines.push(entryLine(e, i, cap)); });
       return lines.join("\n");
     }
-    /* mailto-Limit: Bericht kompakt halten (Ziel <= ~1.900 Zeichen
-       nach URL-Encoding) – notfalls Stacks/ältere Fehler weglassen. */
-    var text = build(10, true);
-    if(encodeURIComponent(text).length > 1900) text = build(10, false);
-    if(encodeURIComponent(text).length > 1900) text = build(5, false);
-    if(encodeURIComponent(text).length > 1900) text = text.slice(0, 900);
-    return text;
+    function fits(text){
+      return text.length < 1900 && encodeURIComponent(text).length < 1900;
+    }
+    /* Einträge-Kappe stufenweise senken, bis der Gesamtbericht unter
+       dem mailto-Limit liegt (Roh- UND kodierte Länge); der
+       Zustands-Block bleibt dabei immer vollständig erhalten. */
+    var caps = [280, 220, 170, 130, 100, 80];
+    for(var ci = 0; ci < caps.length; ci++){
+      var text = build(caps[ci]);
+      if(fits(text)) return text;
+    }
+    var hard = build(80);
+    while(hard.length > 100 && !fits(hard)) hard = hard.slice(0, hard.length - 50);
+    return hard;
   }
   function renderErrStatus(){
     var el = $("errStatus"); if(!el) return;

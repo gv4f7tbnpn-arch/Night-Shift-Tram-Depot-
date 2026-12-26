@@ -34,12 +34,13 @@ workflows:
       - name: Sync Capacitor
         script: |
           npx cap sync ios
-      - name: Set iOS audio session to Playback (sound also with silent switch)
+      - name: Set iOS audio session to two-phase (ambient intro, playback in game)
         script: |
-          # v18: TestFlight-Build 1.0.0 (1) war in der nativen App komplett
-          # stumm (Intro + In-Game). Ohne Kategorie nutzt die WKWebView die
-          # ambient-Session -> der iOS-Stummschalter stummschaltet alles.
-          # Kategorie .playback in der AppDelegate setzen + hart verifizieren.
+          # Design-Entscheid Constantin, 26.12.2026: Intro-Ton respektiert
+          # den iOS-Stummschalter, Spiel-Ton laeuft auch bei stummem Handy –
+          # im Spiel zaehlt nur der Spiel-eigene Ton-Schalter. Umsetzung als
+          # Zwei-Phasen-Session in der AppDelegate: Start .ambient (Intro,
+          # 9,5 s), nach 11 s .playback (Spiel). Hart verifizieren.
           python3 - <<'PYEOF'
           import sys
           p = 'ios/App/App/AppDelegate.swift'
@@ -54,12 +55,14 @@ workflows:
           if j < 0:
               print('ERROR: didFinishLaunchingWithOptions anchor not found in AppDelegate.swift')
               sys.exit(1)
-          insert = chr(10) + '        // Night Shift: Playback-Session, damit Intro- und Spiel-Ton auch im Stummmodus erklingen.' + chr(10) + '        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)' + chr(10) + '        try? AVAudioSession.sharedInstance().setActive(true)'
+          insert = chr(10) + '        // Night Shift: Zwei-Phasen-Audio-Session (Constantin, 26.12.2026).' + chr(10) + '        // Phase 1 - Intro (9,5 s): .ambient respektiert den Stummschalter.' + chr(10) + '        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)' + chr(10) + '        try? AVAudioSession.sharedInstance().setActive(true)' + chr(10) + '        // Phase 2 - Spiel (ab 11 s): .playback, es zaehlt nur der Spiel-Ton-Schalter.' + chr(10) + '        DispatchQueue.main.asyncAfter(deadline: .now() + 11) {' + chr(10) + '            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)' + chr(10) + '            try? AVAudioSession.sharedInstance().setActive(true)' + chr(10) + '        }'
           s = s[:j+1] + insert + s[j+1:]
           open(p, 'w').write(s)
-          print('Audio session patch applied')
+          print('Two-phase audio session patch applied')
           PYEOF
-          grep -q 'setCategory(.playback' ios/App/App/AppDelegate.swift
+          grep -Fq 'setCategory(.ambient' ios/App/App/AppDelegate.swift
+          grep -Fq 'asyncAfter(deadline: .now() + 11)' ios/App/App/AppDelegate.swift
+          grep -Fq 'setCategory(.playback' ios/App/App/AppDelegate.swift
       - name: Verify native plugins made it into the build
         script: |
           # v18-Lektion: Build #16 lief OHNE Plugins (Repo-package.json war
@@ -153,12 +156,13 @@ workflows:
       - name: Sync Capacitor
         script: |
           npx cap sync ios
-      - name: Set iOS audio session to Playback (sound also with silent switch)
+      - name: Set iOS audio session to two-phase (ambient intro, playback in game)
         script: |
-          # v18: TestFlight-Build 1.0.0 (1) war in der nativen App komplett
-          # stumm (Intro + In-Game). Ohne Kategorie nutzt die WKWebView die
-          # ambient-Session -> der iOS-Stummschalter stummschaltet alles.
-          # Kategorie .playback in der AppDelegate setzen + hart verifizieren.
+          # Design-Entscheid Constantin, 26.12.2026: Intro-Ton respektiert
+          # den iOS-Stummschalter, Spiel-Ton laeuft auch bei stummem Handy –
+          # im Spiel zaehlt nur der Spiel-eigene Ton-Schalter. Umsetzung als
+          # Zwei-Phasen-Session in der AppDelegate: Start .ambient (Intro,
+          # 9,5 s), nach 11 s .playback (Spiel). Hart verifizieren.
           python3 - <<'PYEOF'
           import sys
           p = 'ios/App/App/AppDelegate.swift'
@@ -173,12 +177,14 @@ workflows:
           if j < 0:
               print('ERROR: didFinishLaunchingWithOptions anchor not found in AppDelegate.swift')
               sys.exit(1)
-          insert = chr(10) + '        // Night Shift: Playback-Session, damit Intro- und Spiel-Ton auch im Stummmodus erklingen.' + chr(10) + '        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)' + chr(10) + '        try? AVAudioSession.sharedInstance().setActive(true)'
+          insert = chr(10) + '        // Night Shift: Zwei-Phasen-Audio-Session (Constantin, 26.12.2026).' + chr(10) + '        // Phase 1 - Intro (9,5 s): .ambient respektiert den Stummschalter.' + chr(10) + '        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)' + chr(10) + '        try? AVAudioSession.sharedInstance().setActive(true)' + chr(10) + '        // Phase 2 - Spiel (ab 11 s): .playback, es zaehlt nur der Spiel-Ton-Schalter.' + chr(10) + '        DispatchQueue.main.asyncAfter(deadline: .now() + 11) {' + chr(10) + '            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)' + chr(10) + '            try? AVAudioSession.sharedInstance().setActive(true)' + chr(10) + '        }'
           s = s[:j+1] + insert + s[j+1:]
           open(p, 'w').write(s)
-          print('Audio session patch applied')
+          print('Two-phase audio session patch applied')
           PYEOF
-          grep -q 'setCategory(.playback' ios/App/App/AppDelegate.swift
+          grep -Fq 'setCategory(.ambient' ios/App/App/AppDelegate.swift
+          grep -Fq 'asyncAfter(deadline: .now() + 11)' ios/App/App/AppDelegate.swift
+          grep -Fq 'setCategory(.playback' ios/App/App/AppDelegate.swift
       - name: Verify native plugins made it into the build
         script: |
           # v18-Lektion: Build #16 lief OHNE Plugins (Repo-package.json war
