@@ -1526,7 +1526,10 @@
   #endOverlay.tut-demo{ align-items:flex-start; padding-top:calc(100px + env(safe-area-inset-top, 0px)); }
   /* v53: animation:none ist Pflicht – die sheetPop-Animation (fill both)
      hielt sonst per End-Keyframe transform:scale(1) fest und die
-     Demo-Skalierung war wirkungslos (das „riesige A" am Gerät). */
+     Demo-Skalierung war wirkungslos (das „riesige A" am Gerät).
+     v54: scale(.43) ist nur der Startwert – tutFitEndSheet() berechnet
+     die Skalierung beim Anzeigen aus dem Platz über der Tutorial-Karte
+     und setzt sie inline (am Gerät ggf. kleiner, nie größer). */
   #endOverlay.tut-demo .sheet{ animation:none !important; max-height:none; transform:scale(.43); transform-origin:top center; }
   #endOverlay.tut-demo .btn{ display:none !important; }
   @media (max-width:640px){
@@ -13951,16 +13954,11 @@
       text:"Tippe auf <b>Start</b> bei der <b>orangen</b> Station.",
       target:function(){ return $("selActions"); },
       action:"assign" },
-    { id:"team", title:"Team arbeitet", strip:4,
-      text:"Dein Team ist dran: Der Balken steigt, bis der Wert voll ist. <b>Im Tutorial läuft das extra schnell</b> – in echten Nächten planst du in der Zeit schon den nächsten Wagen.",
-      target:function(){
-        var g = tutGuidedTram();
-        return (g && g.station) ? $("zone-"+g.station) : $("scene");
-      },
-      autoCheck:function(){
-        var g = tutGuidedTram();
-        return !!g && g.state==="parked" && (!tut.guidedMetric || g[tut.guidedMetric] >= 99.9);
-      }, autoLabel:"Team arbeitet …" },
+    /* v54 (Constantin-Entscheid 27.12.2026): Der Schritt „Team arbeitet"
+       ist entfernt – das Tutorial hat jetzt 13 Schritte. Der Demo-Wagen
+       wird beim Betreten von „Endkontrolle" von tutStepState wie bisher
+       aus der Station gelöst und bereit gesetzt (Fertigstellung ist an
+       den inspect-Schritt gekoppelt), die Sequenz hängt nirgends. */
     { id:"inspect", title:"Endkontrolle", strip:5,
       text:"Der Wagen ist bereit! Jetzt die Endkontrolle: Sie kostet 30 € und bringt dir bei der anschließenden Freigabe einen Bonus von +60 € und +◉ 2. Tippe auf den Button <b>„Endkontrolle“</b>.",
       target:function(){
@@ -14075,11 +14073,6 @@
      auf seinen Anfangszustand zurückgesetzt (Arbeit/Endkontrolle
      erneut spielbar), vorwärts gilt: Schon Erfülltes erkennt der
      jeweilige autoCheck und lässt den Spieler weiter. */
-  function tutStepStationKey(){
-    if(!tut.guidedMetric) return null;
-    for(var k in STATIONS) if(STATIONS[k].key === tut.guidedMetric) return k;
-    return null;
-  }
   function tutFreeTram(t){
     if(!t) return;
     if(t.state === "busy" && t.station && S.stations[t.station]
@@ -14118,7 +14111,7 @@
       }
       return;
     }
-    if(["arrive","station","colors","team","inspect","dispatch"].indexOf(stepId) < 0) return;
+    if(["arrive","station","colors","inspect","dispatch"].indexOf(stepId) < 0) return;
     var back = tut._dir < 0;
     var g = tutGuidedTram();
     var changed = false;
@@ -14183,28 +14176,6 @@
         });
       }
       if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
-    } else if(stepId === "team"){
-      /* „Team arbeitet": Wagen laeuft an der gefuehrten Station
-         (oder ist schon fertig – dann greift der autoCheck). */
-      g = ensureGuided(); if(!g) return;
-      var sk = tutStepStationKey();
-      if(g.state === "inspecting"){ tutFreeTram(g); changed = true; }
-      var done3 = !!tut.guidedMetric && g[tut.guidedMetric] >= 99.9;
-      if(back && done3){
-        tutFreeTram(g);
-        g[tut.guidedMetric] = Math.max(25, curTargets()[tut.guidedMetric] - 35);
-        done3 = false; changed = true;
-      }
-      if(!done3 && sk){
-        if(g.state === "busy" && g.station !== sk){ tutFreeTram(g); changed = true; }
-        if(g.state === "parked"){
-          var st3 = S.stations[sk];
-          if(st3.current == null){ st3.current = g.id; g.state = "busy"; g.station = sk; }
-          else { if(st3.queue.indexOf(g.id) < 0) st3.queue.push(g.id); g.state = "queued"; g.station = sk; }
-          changed = true;
-        }
-      }
-      if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
     } else if(stepId === "inspect"){
       /* „Endkontrolle": Wagen bereit + unkontrolliert, Platz frei. */
       g = ensureGuided(); if(!g) return;
@@ -14229,6 +14200,37 @@
       if(S.selectedId !== g.id){ S.selectedId = g.id; changed = true; }
     }
     if(changed){ repairStations(); renderAll(); }
+  }
+  /* v54 (Geräte-Fund 27.12.2026): Die feste Demo-Skalierung scale(.43)
+     passte nur am Desktop-Test (852 px). Am echten Gerät rendert das
+     Schichtende-Blatt höher (schmalerer Viewport = mehr Zeilenumbruch)
+     und sein unterer Teil verschwand hinter der Tutorial-Karte. Jetzt
+     wird die Skalierung beim Anzeigen aus dem tatsächlich verfügbaren
+     Platz über der Karte berechnet, sodass die Blatt-Unterkante
+     (letzte Zeile = Depotgeld-Aufschlüsselung) immer oberhalb der
+     Karten-Oberkante endet. Obergrenze bleibt .43 (das bisherige
+     Desktop-Verhalten) – es wird nur verkleinert, wenn der Platz
+     nicht reicht. Nur Demo-Ansicht betroffen, das echte Schichtende
+     bleibt unverändert. */
+  function tutFitEndSheet(){
+    var eo = $("endOverlay");
+    if(!eo || eo.hidden || !eo.classList.contains("tut-demo")) return;
+    var sheet = eo.querySelector(".sheet");
+    var card = $("tutCard");
+    if(!sheet || !card || card.hidden) return;
+    var h = sheet.offsetHeight; /* Layout-Höhe, von der Skalierung unabhängig */
+    if(!h) return;
+    var top = sheet.getBoundingClientRect().top; /* transform-origin oben: Sicht-Kante = Layout-Kante */
+    var avail = card.getBoundingClientRect().top - top - 10;
+    var s = Math.min(0.43, avail / h);
+    if(!(s > 0.05)) s = 0.05;
+    sheet.style.transform = "scale(" + s.toFixed(3) + ")";
+  }
+  function tutUnfitEndSheet(){
+    var eo = $("endOverlay");
+    if(!eo) return;
+    var sheet = eo.querySelector(".sheet");
+    if(sheet) sheet.style.transform = "";
   }
   function tutShow(){
     if(!tut.active) return;
@@ -14331,9 +14333,19 @@
     if(step.id === "event"){
       if(!S.eventFx) S.eventFx = { kind:"door", until:1e9 };
       setEventFxMark("door");
+      /* v54 (Geräte-Fund 27.12.2026): Die Marke war im DOM, aber
+         unsichtbar – #eventFx wird erst mit der Szenen-Klasse „fx-*"
+         undurchsichtig (opacity 0 -> 1), und diese Klasse setzt nur
+         renderDepotVisual(). Im angehaltenen Tutorial läuft danach
+         kein Render mehr, die Klasse fehlte. Jetzt die Szenen-Ansicht
+         hier direkt aktualisieren (danach trägt die Szene „fx-door"
+         und die Marke ist sichtbar). Nur Demo-Zweig; echte Events
+         setzen die Klasse wie bisher über ihren normalen Ablauf. */
+      renderDepotVisual();
     }else if(S.eventFx && S.eventFx.until >= 1e8){
       S.eventFx = null;
       setEventFxMark("");
+      renderDepotVisual(); /* v54: „fx-*"-Klasse der Demo auch wieder abräumen */
     }
     /* v52 (Fehlerbericht S. 17, Anweisung A): Im Noten-Schritt wird
        statt der Missionen-Ansicht die Ansicht des Schichtendes
@@ -14363,9 +14375,16 @@
         "Depotgeld: Ausfahrten <b>+◉ 9</b> · Note <b>+◉ 3</b> · Fundbüro <b>+◉ 2</b> = <b>+◉ 14</b>";
       eo.classList.add("tut-demo");
       eo.hidden = false;
+      /* v54: Skalierung an den realen Platz anpassen – sofort, nach
+         dem nächsten Frame und nach dem Settle-Lauf (Schrift/Layout),
+         damit das komplette Blatt über der Karte sichtbar ist. */
+      tutFitEndSheet();
+      if(window.requestAnimationFrame) requestAnimationFrame(tutFitEndSheet);
+      setTimeout(tutFitEndSheet, 400);
     }else if(eo.classList.contains("tut-demo")){
       eo.hidden = true;
       eo.classList.remove("tut-demo");
+      tutUnfitEndSheet();
     }
   }
   /* v27 (Fix 2): Frischer, deterministischer Demo-Zustand für das
@@ -14467,7 +14486,7 @@
     if(S && S.eventFx && S.eventFx.until >= 1e8) S.eventFx = null;
     setEventFxMark("");
     var eoEnd = $("endOverlay");
-    if(eoEnd && eoEnd.classList.contains("tut-demo")){ eoEnd.hidden = true; eoEnd.classList.remove("tut-demo"); }
+    if(eoEnd && eoEnd.classList.contains("tut-demo")){ eoEnd.hidden = true; eoEnd.classList.remove("tut-demo"); tutUnfitEndSheet(); }
     /* v27 (Fix 2): Demo-Zustand restlos verwerfen und den gesicherten
        echten Spielstand exakt wiederherstellen. Das Übungs-Fundstück
        und alle Demo-Aktionen (Ausfahrt, Endkontrolle, Depotgeld)
