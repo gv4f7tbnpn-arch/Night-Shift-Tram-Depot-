@@ -6087,7 +6087,7 @@
       <button class="toggle on" id="toggleSound" type="button" aria-pressed="true">An</button>
     </div>
     <div class="setting-row">
-      <div><b>Hinweise</b><span><b style="color:#d9ccff">Violett ▶</b> belegt – Wagen wird bearbeitet · <b style="color:#ffb066">Orange !</b> noch zu erledigen · <b style="color:#7df0ae">Grün ✓</b> fertig – bereit zur Ausfahrt · <b style="color:#ff9aa0">Rot</b> Alarm – Abfahrt verpasst oder Schaden</span></div>
+      <div><b>Hinweise</b><span>Hebt am Wagen die empfohlene nächste Aktion hervor: <b style="color:#d9ccff">Violett ▶</b> belegt – Wagen wird bearbeitet · <b style="color:#ffb066">Orange !</b> noch zu erledigen · <b style="color:#7df0ae">Grün ✓</b> fertig – bereit zur Ausfahrt · <b style="color:#ff9aa0">Rot</b> Alarm – Abfahrt verpasst oder Schaden</span></div>
       <button class="toggle on" id="toggleHints" type="button" aria-pressed="true">An</button>
     </div>
     <div class="setting-row">
@@ -8090,7 +8090,7 @@
   var SAVE_KEY = "nightshift.tramdepot.save.v1";
   var SAVE_VERSION = 1;
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 21;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 22;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
@@ -15917,7 +15917,16 @@
          jetzt vorn und gekürzt wird nur an den Einträgen. */
       reportStateLines().forEach(function(l){ lines.push(l); });
       var shown = items.slice(-5);
-      lines.push("Fehler: " + items.length + (items.length > shown.length ? " (letzte " + shown.length + ")" : ""));
+      /* v45: Kopfzeile zählt nur echte Fehler (alle Einträge außer
+         kind „diag") – das Protokoll besteht überwiegend aus Diagnose-
+         Einträgen (Audio-Zustände, AdMob-Hinweise, Boot), die keine
+         Fehler sind und im Bericht nicht als solche erscheinen dürfen
+         (Constantin-Befund Build 21: „20 Fehler" bei 0 echten Fehlern). */
+      var errCount = 0;
+      items.forEach(function(e){ if(e.kind !== "diag") errCount++; });
+      lines.push("Protokoll: " + items.length + (items.length === 1 ? " Eintrag" : " Einträge") +
+        (items.length > shown.length ? " (letzte " + shown.length + ")" : "") +
+        " · Fehler: " + (errCount ? errCount : "keine"));
       if(!shown.length) lines.push("Keine Fehler aufgezeichnet.");
       shown.forEach(function(e, i){ lines.push(entryLine(e, i, cap)); });
       return lines.join("\n");
@@ -15940,9 +15949,14 @@
   function renderErrStatus(){
     var el = $("errStatus"); if(!el) return;
     var items = window.__tramErrors ? window.__tramErrors.list() : [];
-    el.textContent = items.length
-      ? items.length + (items.length === 1 ? " Fehler" : " Fehler") +
-        " aufgezeichnet · letzter: " + items[items.length-1].msg
+    /* v45: Nur echte Fehler zählen (alle Einträge außer kind „diag") –
+       Diagnose-Einträge sind keine Fehler und dürfen dem Spieler keine
+       kaputte App vorgaukeln (Constantin, 26.12.2026). String-Formen
+       unverändert, damit die i18n-Paare weiter greifen. */
+    var errs = items.filter(function(e){ return e.kind !== "diag"; });
+    el.textContent = errs.length
+      ? errs.length + (errs.length === 1 ? " Fehler" : " Fehler") +
+        " aufgezeichnet · letzter: " + errs[errs.length-1].msg
       : "Keine Fehler aufgezeichnet ✓";
   }
   $("btnErrSend").addEventListener("click", function(){
@@ -16937,7 +16951,7 @@
     ["weitere Ausrüstung", "more equipment"],
     ["Für Depotgeld und Budget.", "For Depot Coins and budget."],
     ["Automatisch oder fest wählen.", "Automatic or choose here."],
-    ["Soundeffekte. Am iPhone Stummschalter aus.", "Sound effects. iPhone: silent switch off."],
+    ["Soundeffekte. Am iPhone Stummschalter aus.", "Sound effects. iPhone: silent switch off."], ["Hebt am Wagen die empfohlene nächste Aktion hervor: ", "Highlights the recommended next action on the tram: "],
     ["belegt – Einreihen geht · ", "occupied – queueing works · "],
     ["Dauerhafte Käufe wiederherstellen. Uhrzeit-Trick bringt nichts.", "Restore permanent purchases. Clock tricks gain nothing."],
     ["Alles löschen? Nicht rückgängig machbar. Käufe bleiben wiederherstellbar.", "Delete everything? Can't be undone. Purchases stay restorable."],
