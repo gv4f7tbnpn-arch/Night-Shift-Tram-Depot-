@@ -8091,7 +8091,7 @@
   var SAVE_KEY = "nightshift.tramdepot.save.v1";
   var SAVE_VERSION = 1;
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 23;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 24;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
@@ -15490,11 +15490,18 @@
       b.disabled = left === 0 || !loaded;
     });
     var st = $("rewardedStatus");
+    /* v47: Status-Saetze je Zustand als GANZE Saetze in beiden Sprachen –
+       keine Fragment-Ersetzung mehr (EN zeigte sonst Mischtext wie
+       „Need 3× in dieser Nacht möglich. Ad wird gerade geladen …"). */
     if(st) st.textContent = left === 0
       ? "In der nächsten Nacht geht es wieder – oder Depotgeld durch Ausfahrten und Missionen verdienen."
       : !loaded
-      ? "Noch " + left + "× in dieser Nacht möglich. Werbung wird gerade geladen – der Button wird aktiv, sobald sie bereit ist."
-      : "Noch " + left + "× in dieser Nacht möglich. Abbrechen gibt keine Belohnung.";
+      ? (currentLang === "en"
+        ? "Still " + left + "× possible tonight. The ad is loading – the button becomes active as soon as it is ready."
+        : "Noch " + left + "× in dieser Nacht möglich. Werbung wird gerade geladen – der Button wird aktiv, sobald sie bereit ist.")
+      : (currentLang === "en"
+        ? "Still " + left + "× possible tonight. Cancelling gives no reward."
+        : "Noch " + left + "× in dieser Nacht möglich. Abbrechen gibt keine Belohnung.");
   }
   function showSimAd(kind, onDone, opts){
     if(adOpen) return;
@@ -16938,7 +16945,7 @@
     ["Gastmodus", "Guest mode"],
     ["Aktiv ✓", "Active ✓"],
     ["Spielstand – nur auf diesem Gerät", "Save game – on this device only"],
-    ["€ 700 Budget · ausgewogen", "€700 budget · balanced"],
+    ["€ 700 Nacht-Budget · ausgewogen", "€700 night budget · balanced"],
     ["€ 700 Budget · knappe Zeiten · +40 % Belohnung", "€700 budget · tight times · +40% reward"],
     ["Speichern hier nicht möglich – Fortschritt nur für diese Sitzung.", "Saving not possible here – progress for this session only."],
     ["Sauberere Wagen, mehr Zeit.", "Cleaner trams, more time."],
@@ -17141,6 +17148,95 @@
     [" los. Die verbleibende Zeit siehst du ", ". You can see the time left "],
     ["direkt am Wagen", "right on the tram"],
     [" Uhr ist das Ende der Nachtschicht.", " is the end of the night shift."]
+  );
+  /* v47: Sprach-Audit – alle Erfolge (Namen + Beschreibungen), Kauf-Toasts,
+     Helfer-/Bereichs-Aria-Labels, Schwierigkeits-Beschriftungen und
+     Rest-Fragmente, die im EN-Modus deutschen Mischtext zeigten. */
+  I18N_PHRASES.push(
+    ["Fließband-Profi", "Assembly Line Pro"],
+    ["Nachtschicht-Legende", "Night Shift Legend"],
+    ["Fünf Nächte durch", "Five Nights Done"],
+    ["Zehn Nächte durch", "Ten Nights Done"],
+    ["Zwanzig Nächte durch", "Twenty Nights Done"],
+    ["Serien-König", "Streak King"],
+    ["Endkontroll-Meister", "Final Inspection Master"],
+    ["Endkontroll-Legende", "Final Inspection Legend"],
+    ["Missions-Meister", "Mission Master"],
+    ["Missions-Legende", "Mission Legend"],
+    ["Sternejäger", "Star Hunter"],
+    ["Alle Sterne", "All Stars"],
+    ["Chef-Nächte-Profi", "Boss Night Pro"],
+    ["Chef-Nächte-Meister", "Boss Night Master"],
+    ["Modell-Legende", "Model Legend"],
+    ["Ausbau-Meister", "Upgrade Master"],
+    ["Ausbau-Legende", "Upgrade Legend"],
+    ["Wasch-Legende", "Wash Legend"],
+    ["Werkstatt-Legende", "Workshop Legend"],
+    ["Reinigungs-Legende", "Cleaning Legend"],
+    ["Team wächst", "Team Growing"],
+    ["Design-Kenner", "Design Connoisseur"],
+    ["Depot-Veteran", "Depot Veteran"],
+    ["Helfer-Maximum", "Helper Maximum"],
+    ["Wochen-Serie", "Weekly Streak"],
+    ["Konto wächst", "Account Growing"],
+    ["Stelle insgesamt 50 Wagen bereit.", "Get a total of 50 trams ready."],
+    ["Stelle insgesamt 100 Wagen bereit.", "Get a total of 100 trams ready."],
+    ["Stelle insgesamt 150 Wagen bereit.", "Get a total of 150 trams ready."],
+    ["Stelle insgesamt 200 Wagen bereit.", "Get a total of 200 trams ready."],
+    ["Stelle insgesamt 350 Wagen bereit.", "Get a total of 350 trams ready."],
+    ["Schließe 5 Nachtschichten ab.", "Complete 5 night shifts."],
+    ["Schließe 10 Nachtschichten ab.", "Complete 10 night shifts."],
+    ["Schließe 20 Nachtschichten ab.", "Complete 20 night shifts."],
+    ["Schließe 50 Nachtschichten ab.", "Complete 50 night shifts."],
+    ["Erreiche das Nachtziel in 6 Nächten.", "Reach the night goal in 6 nights."],
+    ["Stelle 12 Wagen in Folge pünktlich bereit.", "Get 12 trams ready on time in a row."],
+    ["Führe insgesamt 15 Endkontrollen durch.", "Complete a total of 15 final inspections."],
+    ["Führe insgesamt 30 Endkontrollen durch.", "Complete a total of 30 final inspections."],
+    ["Gib insgesamt 8 Fundstücke im Fundbüro ab.", "Hand in a total of 8 lost items at Lost & Found."],
+    ["Finde alle 18 Fundstück-Arten mindestens einmal.", "Find all 18 types of lost items at least once."],
+    ["Schaffe insgesamt 15 Nacht-Missionen.", "Complete a total of 15 night missions."],
+    ["Schaffe insgesamt 30 Nacht-Missionen.", "Complete a total of 30 night missions."],
+    ["Sammle ★ 15 Sterne.", "Collect ★ 15 stars."],
+    ["Erreiche das Nachtziel in 3 Chef-Nächten.", "Reach the night goal in 3 boss nights."],
+    ["Erreiche das Nachtziel in 6 Chef-Nächten.", "Reach the night goal in 6 boss nights."],
+    ["Aktiviere insgesamt 5 Booster.", "Activate a total of 5 boosters."],
+    ["Aktiviere insgesamt 15 Booster.", "Activate a total of 15 boosters."],
+    ["Besitze 5 Wagen-Designs aus dem Shop.", "Own 5 tram designs from the shop."],
+    ["Sieh alle 13 Wagen-Modelle in deinem Depot.", "See all 13 tram models in your depot."],
+    ["Sammle insgesamt 10 Upgrade-Level (Bereiche + Helfer).", "Collect a total of 10 upgrade levels (areas + helpers)."],
+    ["Sammle insgesamt 75 Upgrade-Level (Bereiche + Helfer).", "Collect a total of 75 upgrade levels (areas + helpers)."],
+    ["Sammle insgesamt 150 Upgrade-Level (Bereiche + Helfer).", "Collect a total of 150 upgrade levels (areas + helpers)."],
+    ["Schalte alle 9 Team-Helfer frei.", "Unlock all 9 team helpers."],
+    ["Bringe einen Team-Helfer auf Max-Level 5.", "Bring one team helper to max level 5."],
+    ["Hole den Tagesbonus an 7 Tagen in Folge.", "Claim the daily bonus on 7 days in a row."],
+    ["Erreiche einen Depot-Konto-Höchststand von € 10.000.", "Reach a depot account peak of €10,000."],
+    ["Verdiene über deine Karriere insgesamt € 50.000 Nacht-Budget.", "Earn a total of €50,000 in night budget over your career."],
+    ["Beende 3 Schichten mit der Note S.", "Finish 3 shifts with an S grade."],
+    ["Schaffe das Karriere-Finale im Berg-Depot.", "Complete the career finale in the Mountain Depot."],
+    ["Für dieses Angebot läuft bereits ein Kauf – bitte erst abschließen oder abbrechen.", "A purchase is already in progress for this offer – please complete or cancel it first."],
+    ["Es läuft bereits ein Kauf – bitte zuerst das App-Store-Fenster abschließen.", "A purchase is already in progress – please finish the App Store window first."],
+    ["Kauf abgebrochen – es wurde nichts berechnet.", "Purchase cancelled – nothing was charged."],
+    ["Depot-Konto zu klein: Für Level ", "Depot account too low: For level "],
+    [" fehlen noch € ", " – still missing € "],
+    [". Nach jeder Nacht fließt die Hälfte deines übrigen Nacht-Budgets aufs Konto.", ". After every night, half of your remaining night budget flows into your account."],
+    [" ist schon in deinem Team.", " is already on your team."],
+    [" bringen, kostet ", " – upgrade, costs "],
+    [" ausbauen, kostet ", " – upgrade, costs "],
+    [" Euro vom Depot-Konto", " euros from the depot account"],
+    [" auf Level ", " to level "],
+    [" sofort freischalten inklusive Level 3, Echtgeld-Angebot ", " – unlock instantly incl. Level 3, real-money offer "],
+    [" sofort freischalten inklusive Max-Level, Echtgeld-Angebot ", " – unlock instantly incl. Max level, real-money offer "],
+    ["Bonus pro Ausfahrt", "bonus per departure"],
+    [" läuft jetzt ", " now runs "],
+    ["Offen: ", "Open: "],
+    [". Eine gute Nacht bringt ca. ◉ 57–72.", ". A good night earns about ◉ 57–72."],
+    [" % Tempo dauerhaft.", " % speed permanently."],
+    ["50 % → Konto", "50 % → Account"],
+    [" · 1 Nacht", " · 1 night"],
+    ["Team · Helfer öffnen", "Team · Open Helpers"],
+    ["Team · Helfer", "Team · Helpers"],
+    ["€ 1.000 Nacht-Budget · mehr Zeit · −10 % Belohnung", "€1,000 night budget · more time · −10% reward"],
+    ["€ 700 Nacht-Budget · knappe Zeiten · +40 % Belohnung", "€700 night budget · tight times · +40% reward"]
   );
 I18N_PHRASES.sort(function(a,b){ return b[0].length - a[0].length; });
   var translateCache = new Map();
