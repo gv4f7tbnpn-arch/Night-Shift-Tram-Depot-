@@ -5573,6 +5573,34 @@
     .repbar .rep-bonus{ flex:none; overflow:visible; text-overflow:clip; font-size:12px; }
     .repbar .rep-label{ flex:none; }
   }
+
+  /* v67 (Constantin Build 29): Safe-Area wurde doppelt gezaehlt (WebView
+     sitzt schon unter der Statusleiste, env-Inset kam obendrauf = grosser
+     Leerraum ueber HUD). HUD direkt unter Statusleiste. HUD+Rating nur
+     im Depot-Tab, sonst verdeckten sie Shop-/Scroll-Inhalte. Wagen auf
+     Handy schmaler, damit Badges am Abstellgleis nicht ueberlappen. */
+  :root{ --sat:env(safe-area-inset-top, 0px); }
+  /* Native WebView-Inset schiebt Inhalt schon unter die Statusleiste;
+     CSS-Inset obendrauf war der doppelte Leerraum. Beim Scrollen in
+     anderen Tabs lief Text unter Uhrzeit/Island: fixer Hintergrund-
+     Schild in Safe-Area-Hoehe (App-Hintergrund, kein schwarzer Balken),
+     Text/Buttons scrollen darunter weg statt lesbar zu kollidieren. */
+  body::before{
+    content:""; position:fixed; top:0; left:0; right:0;
+    height:var(--sat); z-index:60; pointer-events:none;
+    background:linear-gradient(180deg,#1b2c55,#16264d);
+  }
+  .wrap{ padding-top:calc(var(--sat) - env(safe-area-inset-top, 0px)) !important; }
+  body[data-tab="depot"] .wrap{ padding-top:calc(var(--sat) - env(safe-area-inset-top, 0px)) !important; }
+  body[data-tab="depot"] .hud{ top:auto !important; }
+  .hud{ top:var(--sat) !important; border-top-left-radius:0 !important; border-top-right-radius:0 !important; margin-top:0 !important; }
+  body:not([data-tab="depot"]) .hud,
+  body:not([data-tab="depot"]) .repbar,
+  body:not([data-tab="depot"]) .rep-legend{ display:none !important; }
+  @media (max-width:640px){
+    .scene{ --tw:clamp(92px, 25.5vw, 104px) !important; }
+    .cond-badges{ left:-2px !important; }
+  }
 </style>
   <link rel="preload" as="image" href="./emblem-easy.webp">
   <link rel="preload" as="image" href="./emblem-normal.webp">
@@ -8421,7 +8449,7 @@
   /* v59 (31.12.2026): Launch-Kandidat – Balance E8 (Rush-Abfahrten, Depot-Ausbau-Senke, Sterne 11/11, Event-Kosten +50 %, Diff-Text), APP_BUILD 28. Basis v58. */
   /* v56 (27.12.2026): Sprachfix nach Sprach-Audit (DE/EN, nur Texte) + EN-Sperrgrund-Fix ("erst … fertig"). Keine Logik-/Feature-Aenderung. */
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 29;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 30;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
