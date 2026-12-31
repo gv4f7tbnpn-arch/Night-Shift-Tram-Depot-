@@ -5531,6 +5531,29 @@
   }
   /* Fertig-Grund nicht mit % allein in Zeile 2 umbrechen. */
   .station-btn small{ white-space:nowrap; }
+  /* v69 (Constantin, Build 31): Wagen-/Stationen-Sheet vollständig
+     deckend. Depot-Szene tritt beim Öffnen komplett zurück statt als
+     abgeschnittener Streifen über dem Sheet sichtbar zu bleiben. */
+  body.sheet-open[data-tab="depot"]:not(.tut-open) .scene{ visibility:hidden; }
+  #selCard{
+    background:linear-gradient(180deg,#1c2c55,#101b36) !important;
+    border:1px solid #3a548f; border-radius:20px;
+    box-shadow:0 24px 60px rgba(0,0,0,.65);
+  }
+  @keyframes sheetUp{ from{ transform:translate(-50%, 28px); } to{ transform:translate(-50%, 0); } }
+  /* Alle Overlays/Sheets gleich: deckender Hintergrund, kein
+     Durchscheinen von Depot/Text, sauberer Abschluss. */
+  .overlay,.shop-overlay,.settings-overlay,.purchase-overlay,.ad-overlay{
+    background:rgba(5,9,20,.96) !important;
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  }
+  .sheet,.shop-sheet,.settings-sheet,.purchase-sheet,.ad-sheet{
+    background:linear-gradient(180deg,#18264a,#101b36) !important;
+  }
+  @media (max-width:640px){
+    .panel{ bottom:calc(104px + var(--bottom-inset)); }
+    #selCard .station-btn small{ white-space:normal; overflow-wrap:break-word; font-size:10.5px; }
+  }
 </style>
 
 <style>
@@ -8482,7 +8505,7 @@
   /* v59 (31.12.2026): Launch-Kandidat – Balance E8 (Rush-Abfahrten, Depot-Ausbau-Senke, Sterne 11/11, Event-Kosten +50 %, Diff-Text), APP_BUILD 28. Basis v58. */
   /* v56 (27.12.2026): Sprachfix nach Sprach-Audit (DE/EN, nur Texte) + EN-Sperrgrund-Fix ("erst … fertig"). Keine Logik-/Feature-Aenderung. */
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 31;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 32;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
