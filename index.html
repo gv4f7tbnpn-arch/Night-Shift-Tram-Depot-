@@ -5554,6 +5554,7 @@
     .panel{ bottom:calc(104px + var(--bottom-inset)); }
     #selCard .station-btn small{ white-space:normal; overflow-wrap:break-word; font-size:10.5px; }
   }
+
 </style>
 
 <style>
@@ -5639,6 +5640,31 @@
   @media (max-width:640px){
     .scene{ --tw:clamp(92px, 25.5vw, 104px) !important; }
     .cond-badges{ left:-2px !important; }
+  }
+
+
+  /* v70 (Constantin Build 32): Statusleiste nativ versteckt (Info.plist
+     UIStatusBarHidden, ganze App Vollbild wie Spiel). Safe-Area bleibt
+     Innenabstand-Fallback: Web/Status sichtbar -> Inhalt unter
+     Statusleiste (env+6, kein Schild, kein Entfernen). Nativ setzt JS
+     --sat:0 (Status versteckt), Abstand nur minimal 6px, Depot-Hoehe
+     unveraendert. HUD-Zeile 1 neben Dynamic Island: Uhr links,
+     Budget rechts, Mitte frei; Coins+Buttons Zeile 2. */
+  :root{ --sat:env(safe-area-inset-top, 0px); }
+  body::before{ display:none !important; content:none !important; }
+  .wrap, body[data-tab="depot"] .wrap{
+    padding-top:calc(var(--sat) + 6px) !important;
+    box-sizing:border-box;
+  }
+  .hud{ position:relative !important; top:auto !important; margin-top:0 !important; }
+  @media (max-width:640px){
+    .hud .stat.clock{ order:1; flex:1 1 auto; }
+    .hud .stat.money{ order:2; flex:none; min-width:104px; text-align:center; }
+    .hud .spacer{ order:3; }
+    #btnShop{ order:4; flex:1 1 0 !important; min-width:0 !important; }
+    #btnTeam{ order:5; } #btnPause{ order:6; } #btnSpeed2{ order:7; }
+    /* Tab-Titel frei neben Dynamic Island (Pruefer: "Missionen"-n verdeckt) */
+    .panel-head h2{ font-size:22px !important; }
   }
 </style>
   <link rel="preload" as="image" href="./emblem-easy.webp">
@@ -8505,7 +8531,7 @@
   /* v59 (31.12.2026): Launch-Kandidat – Balance E8 (Rush-Abfahrten, Depot-Ausbau-Senke, Sterne 11/11, Event-Kosten +50 %, Diff-Text), APP_BUILD 28. Basis v58. */
   /* v56 (27.12.2026): Sprachfix nach Sprach-Audit (DE/EN, nur Texte) + EN-Sperrgrund-Fix ("erst … fertig"). Keine Logik-/Feature-Aenderung. */
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 32;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 33;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
@@ -18942,6 +18968,24 @@ I18N_PHRASES.sort(function(a,b){ return b[0].length - a[0].length; });
   }else if(saveLoaded && (CAREER.night > 1 || CAREER.nightsDone > 0 || CAREER.xp > 0)){
     toast("Speicherstand geladen: Nacht " + CAREER.night + " · Level " + levelFromXp(CAREER.xp) + " · ◉ " + SHOP.tokens + " Depotgeld. Weiter geht's!");
   }
+})();
+</script>
+<script>
+/* v70: Nativ ist die Statusleiste per Info.plist versteckt (Vollbild).
+   Dann kein Safe-Area-Abstand oben (nur 6px, Depot-Hoehe bleibt).
+   Web/Status sichtbar: env(safe-area-inset-top) bleibt als Fallback.
+   Falls StatusBar-Plugin vorhanden: zusaetzlich verstecken. */
+(function(){
+  try{
+    var C = window.Capacitor;
+    var native = !!(C && typeof C.isNativePlatform === "function" && C.isNativePlatform());
+    if(native){
+      document.documentElement.style.setProperty("--sat", "0px");
+      document.body.classList.add("native-fullscreen");
+      var SB = C.Plugins && C.Plugins.StatusBar;
+      if(SB && typeof SB.hide === "function"){ var r = SB.hide(); if(r && r.catch) r.catch(function(){}); }
+    }
+  }catch(e){}
 })();
 </script>
 </body>
