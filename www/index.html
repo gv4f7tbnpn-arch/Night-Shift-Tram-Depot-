@@ -8597,7 +8597,7 @@
   /* v59 (31.12.2026): Launch-Kandidat – Balance E8 (Rush-Abfahrten, Depot-Ausbau-Senke, Sterne 11/11, Event-Kosten +50 %, Diff-Text), APP_BUILD 28. Basis v58. */
   /* v56 (27.12.2026): Sprachfix nach Sprach-Audit (DE/EN, nur Texte) + EN-Sperrgrund-Fix ("erst … fertig"). Keine Logik-/Feature-Aenderung. */
   var GAME_VERSION = "1.0.0"; /* Release-Version; erscheint nur im Diagnose-/Support-Bericht, nicht im UI */
-  var APP_BUILD = 35;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
+  var APP_BUILD = 36;         /* v43b: Build-Nummer (TestFlight) – bei JEDEM neuen Build hochzählen; erscheint im Fehlerbericht + Boot-Diagnose */
   function versionLabel(){ return GAME_VERSION + " (Build " + APP_BUILD + ")"; }
   var saveLoaded = false;      /* es gab einen gültigen Speicherstand */
   var saveWasCorrupt = false;  /* alter Stand war unlesbar -> zurückgesetzt */
@@ -9629,6 +9629,17 @@
             if(st && st !== audioStateLast){
               audioStateLast = st;
               audioDiag("audio ctx: " + st);
+              /* Build-36-Fix: Wacht der Context auf (interrupted ->
+                 running, z. B. nach erster Beruehrung), Intro-Ton
+                 sofort an aktueller Video-Position nachstarten. */
+              if(st === "running"){
+                audioUnlocked = true;
+                try{
+                  if(typeof introPlaying !== "undefined" && introPlaying &&
+                     typeof startIntroAudio === "function")
+                    setTimeout(startIntroAudio, 0);
+                }catch(e){}
+              }
             }
           });
         }
@@ -9670,7 +9681,13 @@
     document.addEventListener(ev, function(){
       try{
         if(typeof introPlaying === "undefined" || !introPlaying) return;
-        if(typeof startIntroAudio === "function") startIntroAudio();
+        if(typeof startIntroAudio === "function"){
+          startIntroAudio();
+          /* resume() loest asynchron auf: kurz danach erneut versuchen,
+             damit der Ton auch bei spaeter Beruehrung noch startet. */
+          setTimeout(startIntroAudio, 120);
+          setTimeout(startIntroAudio, 400);
+        }
       }catch(e){}
     }, { capture:true, passive:true });
   });
@@ -13956,7 +13973,7 @@
     else { cols = [13.5, 37.5, 61.5, 85.5]; rows = [40.5, 52.5, 64.5]; scale = 0.62; density = 3; }
     var slots = [];
     rows.forEach(function(y, r){
-      cols.forEach(function(x){ slots.push({ x:x, y:y, z:5 + r }); });
+      cols.slice().reverse().forEach(function(x){ slots.push({ x:x, y:y, z:5 + r }); });
     });
     return { slots:slots, scale:scale, density:density };
   }
@@ -14117,7 +14134,7 @@
     $("hudComboWrap").classList.toggle("hot", S.combo>=3);
 
     /* Trams in scene: feste Gleisplätze, klare Reihenfolge (hinten vor vorne) */
-    var parked = S.trams.filter(function(t){ return t.state==="parked" || t.state==="queued"; });
+    var parked = S.trams.filter(function(t){ return t.state==="parked" || t.state==="queued"; }).sort(function(a,b){return a.deadline-b.deadline;});
     var layout = parkedLayout(parked.length);
     var sceneEl = $("scene");
     sceneEl.dataset.density = layout.density;
@@ -17906,12 +17923,15 @@
     if(!vid) return false;
     var t = 0;
     try{ t = vid.currentTime || 0; }catch(e){}
-    if(t >= 2.5){
-      introAudioFallbackUsed = true;
-      introAudioClearTimer();
-      try{ vid.muted = false; }catch(e){}
-      return true;
-    }
+    /* Build-36-Fix (Constantin Build 35: Intro-Ton fehlte, kam
+       manchmal erst bei Beruehrung): Das Video wird NICHT mehr
+       entstummt. Seine Tonspur ist der ALTE Intro-Ton, nicht
+       G5+T7, und das Entstummen setzte introAudioFallbackUsed,
+       was jeden spaeteren Touch-Start des WebAudio-Tons fuer den
+       Rest des Intros blockierte. Stattdessen laeuft der
+       300-ms-Wiederhol-Timer das ganze Intro weiter, bis der
+       Context laeuft (Autoplay nativ erlaubt bzw. erste
+       Beruehrung) und G5+T7 an der Video-Position startet. */
     return false;
   }
   /* v43 HÖRBARKEITS-WÄCHTER (Befund Build 19: Quelle gestartet,
@@ -17926,6 +17946,7 @@
      ≥ −6,7 dB; digitale Stille = −inf). Ohne Analyser (alte
      Engine) misst der Wächter nicht und lässt alles wie bisher. */
   var introWatchTimer = null, introMeasurePeak = 0, introMeasuredSilent = false;
+  var introSilentRestartPending = false; /* Build-36: Quelle lief stumm, Neustart erst nach Beruehrung */
   var introWatchBuf = null, introWatchBytes = null;
   var INTRO_SILENCE_PEAK = 0.01; /* −40 dBFS */
   function introWatchTick(){
@@ -17978,16 +17999,20 @@
      Die Diagnose führt den Lauf als „video-fallback(measured-
      silent)" mit peak=silence. */
   function introMeasuredSilentFallback(){
+    /* Build-36-Fix: Quelle lief, Ausgang stumm (WKWebView ohne
+       Beruehrung). NICHT das Video entstummen (alte Tonspur).
+       Stumme Quelle stoppen und Neustart vormerken: Er erfolgt
+       bei der ersten Beruehrung bzw. sobald audioUnlocked gilt,
+       dann an der aktuellen Video-Position (G5+T7 unveraendert). */
     introMeasuredSilent = true;
-    introAudioFallbackUsed = true;
-    introAudioClearTimer();
+    introSilentRestartPending = true;
+    introAudioStarted = false;
     introWatchClear();
     if(introAudioSrc){
       try{ introAudioSrc.onended = null; introAudioSrc.stop(); }catch(e){}
       introAudioSrc = null;
     }
-    var vid = $("introVideo");
-    if(vid){ try{ vid.muted = false; }catch(e){} }
+    introAudioEnsureTimer();
   }
   function startIntroAudio(){
     if(!soundOn || introReduced || !introPlaying || introAudioStarted || introAudioFallbackUsed) return;
@@ -18006,6 +18031,13 @@
        Der Timer beendet sich selbst bei Ton-Start, Fallback und
        Intro-Ende. */
     introAudioEnsureTimer();
+    if(introSilentRestartPending && !audioUnlocked){
+      /* Stummer Neustart ohne Beruehrung wuerde wieder stumm laufen
+         und den Waechter in eine Neustart-Schleife treiben. */
+      try{ var pctx = ensureAudio(); if(pctx) pctx.resume(); }catch(e){}
+      return;
+    }
+    introSilentRestartPending = false;
     var ctx = ensureAudio();
     if(ctx) introDiagCtxState = ctx.state; /* v42b: letzten Context-Zustand merken */
     if(!ctx || !masterGain){ introAudioEnsureTimer(); return; }
@@ -18047,14 +18079,15 @@
      zurückgesetzt, ein zweites stopIntroAudio() loggt nicht erneut. */
   function logIntroDiag(){
     if(!introAudioStarted && !introAudioFallbackUsed && introDiagAttempts === 0) return;
-    var src = introAudioFallbackUsed
-        ? (introMeasuredSilent ? "video-fallback(measured-silent)" : "video-fallback")
-      : introAudioStarted ? ("webaudio-" + (introDiagLoadSource || "fetch"))
+    var src = introAudioStarted
+        ? ("webaudio-" + (introDiagLoadSource || "fetch") +
+           (introMeasuredSilent ? "(after-silent-restart)" : ""))
+      : introMeasuredSilent ? "measured-silent-no-restart"
       : "none";
     /* v43: gemessener Ausgangs-Peak des Laufs – „silence" beim
        Mess-Fallback, sonst der dB-Wert, „-" wenn nie gemessen wurde
        (kein Analyser oder Ton nie gestartet). */
-    var peakStr = introMeasuredSilent ? "silence"
+    var peakStr = (introMeasuredSilent && !introAudioStarted) ? "silence"
       : (introMeasurePeak > 0
           ? (Math.round(20 * Math.log10(introMeasurePeak) * 10) / 10) + "dB"
           : "-");
@@ -18071,6 +18104,7 @@
     introAudioFallbackUsed = false; /* Fallback-Flag gilt pro Intro-Lauf */
     introWatchClear(); /* v43: Wächter + Mess-Zustand je Lauf zurücksetzen */
     introMeasuredSilent = false;
+    introSilentRestartPending = false;
     introMeasurePeak = 0;
     introAudioClearTimer();
     if(introAudioSrc){
@@ -18169,7 +18203,12 @@
        schirm ein. Bei Reduced Motion oder Lade-/Abspielfehler bleibt
        das Standbild (Poster-Frame) stehen – Klasse .intro-still. */
     el.classList.remove("intro-still");
-    stopIntroAudio(); /* v40: evtl. alte Intro-Ton-Quelle stoppen, Zustand zurücksetzen */
+    stopIntroAudio();
+    /* Build-36-Fix: G5+T7-Puffer sofort dekodieren (geht auch bei
+       gesperrtem Context), Context frueh erstellen + resume()
+       anstossen – so startet der Ton ab Sekunde 0, sobald iOS
+       Audio freigibt, statt erst nach Decode + Beruehrung. */
+    try{ ensureAudio(); loadIntroAudio(function(){}); }catch(e){} /* v40: evtl. alte Intro-Ton-Quelle stoppen, Zustand zurücksetzen */
     introFlowArmed = false;
     var introVid = $("introVideo");
     var introBg = $("introBgVideo");
@@ -19362,7 +19401,7 @@ function worker(x,y,t,idx,busy){
 var crewZones=[['people-wash',0,1],['people-workshop',2,3],['people-interior',4,5],['people-inspect',6,7]];
 var crewCv=crewZones.map(function(z){
   var el=document.getElementById(z[0]);if(!el)return null;
-  var c=document.createElement('canvas');c.className='v72crew';c.width=340;c.height=150;el.appendChild(c);
+  var c=document.createElement('canvas');c.className='v72crew';c.width=342;c.height=298;el.appendChild(c);
   return{el:el,c:c,x:c.getContext('2d'),a:z[1],b:z[2]};
 }).filter(Boolean);
 var spriteCache={};
@@ -19378,9 +19417,9 @@ function drawCrew(t){
   var frame=Math.floor(t*2)%2;
   crewCv.forEach(function(z){
     var busy=z.el.classList.contains('busy');
-    z.x.clearRect(0,0,340,150);
-    z.x.drawImage(workerSprite(z.a,busy,frame),0,0,105,152);
-    z.x.drawImage(workerSprite(z.b,busy,frame),235,0,105,152);
+    z.x.clearRect(0,0,342,298);
+    z.x.drawImage(workerSprite(z.a,busy,frame),0,112,120,175);
+    z.x.drawImage(workerSprite(z.b,busy,frame),222,112,120,175);
   });
 }
 
@@ -19409,7 +19448,7 @@ function updateLifts(){
     var p=prevPos[i],lift=liftFor(i);
     if(p){var dx=cx-p.x,dy=cy-p.y;
       if(Math.abs(dy)>1.1&&Math.abs(dy)>Math.abs(dx)*1.4){
-        lift.style.left=cx+'px';lift.style.top=(r.bottom-sr.top-4)+'px';lift.classList.add('on');
+        lift.style.left=cx+'px';lift.style.top=(cy+20)+'px';lift.classList.add('on');
         lift.dataset.col=cx<sr.width/2?'l':'r';
       }else if(Math.abs(dy)<.25&&lift.classList.contains('on')&&!lift.dataset.returning){
         /* Tram oben links/rechts in Station abgesetzt: leeres Gleisstueck faehrt zurueck in Mitte */
